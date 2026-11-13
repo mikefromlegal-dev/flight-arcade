@@ -27,6 +27,21 @@
   .pad button{padding:0;font-size:20px}
   @media (pointer:coarse){ .pads{display:flex} }
   .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+
+  /* Phone held sideways: game fills the height, touch controls float in the corners */
+  @media (orientation: landscape) and (max-height: 540px) {
+    .wrap{max-width:none;gap:8px;padding:6px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+    .wrap > :first-child{order:-2}
+    .wrap > :first-child h1{font-size:16px}
+    .wrap > canvas, .wrap > .board{order:-1}
+    canvas{width:auto !important;height:auto !important;max-width:100%;max-height:calc(100dvh - 44px);margin:0 auto}
+    .board{width:calc(100dvh - 44px);max-width:100%;margin:0 auto;padding:6px}
+    .wrap:has(.touch) > canvas, .wrap:has(.pads) > canvas{max-width:calc(100vw - 360px)}
+    .touch, .pads{position:fixed;z-index:20;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));
+      bottom:max(10px,env(safe-area-inset-bottom));pointer-events:none;align-items:flex-end}
+    .touch > *, .pads > *{pointer-events:auto}
+    .touch button, .pads button{opacity:.8}
+  }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">

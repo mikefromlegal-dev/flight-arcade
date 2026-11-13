@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Carry-On Dash</title>
+<style>
+  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#8a94a8;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:860px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  h1{font-size:20px;margin:0}
+  a{color:var(--muted);text-decoration:none;font-size:14px}
+  canvas{width:100%;height:auto;display:block;border-radius:16px;background:var(--panel);touch-action:none}
+  .players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{background:var(--panel);border-radius:14px;padding:10px 14px;border:2px solid transparent;cursor:pointer}
+  .card.sel.p1{border-color:var(--p1)} .card.sel.p2{border-color:var(--p2)}
+  .card b{font-size:16px} .card .k{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.5}
+  .p1 b{color:var(--p1)} .p2 b{color:var(--p2)}
+  .help{color:var(--muted);font-size:13px;text-align:center;line-height:1.5}
+  .unlocks{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .sw{width:34px;height:34px;border-radius:9px;border:2px solid transparent;cursor:pointer;position:relative}
+  .sw.on{border-color:#fff}
+  .sw.lock{opacity:.25;cursor:not-allowed}
+  .sw.lock::after{content:"🔒";position:absolute;inset:0;display:grid;place-items:center;font-size:14px;opacity:1}
+  .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="theme-color" content="#0f1420">
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">‹ Arcade</a><h1>Carry-On Dash</h1><span style="width:50px"></span></div>
+  <div class="players">
+    <div class="card p1 sel" data-p="0"><b id="pn0">Michael</b><div class="k" id="pk0"></div></div>
+    <div class="card p2" data-p="1"><b id="pn1">Rachel</b><div class="k" id="pk1"></div></div>
+  </div>
+  <div style="display:flex;justify-content:center"><select id="mode" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
+  <canvas id="cv" width="800" height="260"></canvas>
+  <div class="unlocks" id="unlocks"></div>
+  <div class="help">Space / ↑ / tap = jump · ↓ / swipe down = duck · Tap a name to switch runner.<br>
+  Every point you score adds to your lifetime miles — miles unlock new suitcases and are saved for the next flight.</div>
+</div>
+<script>
+(function(){
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const W = 800, GROUND = 220;
+  const SKINS = [
+    {name:'Classic', c:'#ff8a5c', need:0},
+    {name:'Sky', c:'#5cc8ff', need:500},
+    {name:'Mint', c:'#5ce0a0', need:1500},
+    {name:'Grape', c:'#b58cff', need:3500},
+    {name:'Gold', c:'#ffd24a', need:7000},
+    {name:'Rose', c:'#ff6fae', need:12000},
+    {name:'First Class', c:'#ffffff', need:20000},
+  ];
+  const KEY = 'carryon-save-v1';
+  let save = {active:0, players:[{name:'Michael',best:0,miles:0,skin:0,runs:0},{name:'Rachel',best:0,miles:0,skin:0,runs:0}]};
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.players) save = s; } catch(e){}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
+  const P = () => save.players[save.active];
+  save.mode = save.mode || '1'; save.h2h = save.h2h || [0,0];
+  let round = [null, null], turnMsg = '';
+
+  let state = 'ready', player, obs, clouds, speed, score, spawnIn, last, flash = 0, newBest = false;
+
+  function reset(){
+    player = {y:GROUND, vy:0, duck:false, onGround:true};
+    obs = []; speed = 380; score = 0; spawnIn = 1.0; newBest = false;
+    clouds = Array.from({length:5}, (_, i) => ({x: i*180 + Math.random()*80, y: 30 + Math.random()*70, s: .4 + Math.random()*.5}));
+  }
+
+  function jump(){
+    if (state !== 'run'){ start(); return; }
+    if (player.onGround){ player.vy = -820; player.onGround = false; }
+  }
+  function start(){ reset(); state = 'run'; last = performance.now(); }
+
+  function spawn(){
+    const s = score;
+    const r = Math.random();
+    if (s > 250 && r < 0.3){
+      const high = Math.random() < 0.5; // high = must duck, low = must jump
+      obs.push({type:'bird', x:W+20, w:38, h:22, y: high ? GROUND-30 : GROUND-2, flap:0}); // high = duck under, low = jump over
+    } else if (s > 120 && r < 0.5){
+      obs.push({type:'cart', x:W+20, w:46, h:38, y:GROUND});
+    } else {
+      const n = 1 + (s > 400 && Math.random() < 0.4 ? 1 : 0) + (s > 800 && Math.random() < 0.3 ? 1 : 0);
+      for (let i = 0; i < n; i++) obs.push({type:'cone', x:W+20+i*24, w:20, h:34+Math.random()*14, y:GROUND});
+    }
+    const gap = 0.75 + Math.random()*0.9;
+    spawnIn = gap * Math.max(0.55, 420/speed) + 0.15;
+  }
+
+  function hitbox(){
+    const h = player.duck && player.onGround ? 24 : 42, w = player.duck && player.onGround ? 46 : 34;
+    return {x:70, y:player.y - h, w, h};
+  }
+  function overlap(a, b){ const m = 5;
+    return a.x+m < b.x+b.w-m && a.x+a.w-m > b.x+m && a.y+m < b.y+b.h-m && a.y+a.h-m > b.y+m; }
+
+  function update(dt){
+    speed = Math.min(1000, speed + 9*dt);
+    score += speed*dt/40;
+    // physics
+    player.vy += (player.duck && !player.onGround ? 4200 : 2400) * dt;
+    player.y += player.vy * dt;
+    if (player.y >= GROUND){ player.y = GROUND; player.vy = 0; player.onGround = true; }
+    spawnIn -= dt; if (spawnIn <= 0) spawn();
+    for (const o of obs){ o.x -= speed*dt*(o.type==='bird'?1.08:1); if (o.type==='bird') o.flap += dt*10; }
+    obs = obs.filter(o => o.x + o.w > -10);
+    for (const c of clouds){ c.x -= speed*dt*0.15*c.s; if (c.x < -80){ c.x = W + Math.random()*100; c.y = 30 + Math.random()*70; } }
+    const pb = hitbox();
+    for (const o of obs){
+      const ob = {x:o.x, y:o.y - o.h, w:o.w, h:o.h};
+      if (overlap(pb, ob)){ die(); break; }
+    }
+  }
+
+  function die(){
+    state = 'over'; flash = 0.25;
+    const p = P(), pts = Math.floor(score);
+    p.runs++; p.miles += pts;
+    if (pts > p.best){ p.best = pts; newBest = true; }
+    if (save.mode === '2'){
+      round[save.active] = pts; const o = 1 - save.active;
+      if (round[o] !== null){ const [a, b] = round, w = a === b ? -1 : (a > b ? 0 : 1); if (w >= 0) save.h2h[w]++;
+        turnMsg = `${save.players[0].name} ${a} vs ${save.players[1].name} ${b} — ` + (w < 0 ? 'tie!' : save.players[w].name + ' wins the round') + ` · ${save.players[o].name} starts next`;
+        round = [null, null]; }
+      else turnMsg = `Pass to ${save.players[o].name}! Beat ${pts}.`;
+      save.active = o;
+    }
+    persist(); ui();
+  }
+
+  // ---------- drawing ----------
+  function sky(){
+    const lvl = Math.floor(score / 500) % 4;
+    const tops = ['#1b2a4a','#2a1f45','#3a2438','#14273a'];
+    const g = ctx.createLinearGradient(0,0,0,GROUND);
+    g.addColorStop(0, tops[lvl]); g.addColorStop(1, '#182033');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,260);
+  }
+  function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x,y,w,h,r) : ctx.rect(x,y,w,h); }
+  function drawSuitcase(){
+    const c = SKINS[P().skin].c, d = player.duck && player.onGround;
+    const w = d ? 46 : 34, h = d ? 24 : 42, x = 70, y = player.y - h - 6;
+    ctx.fillStyle = c; rr(x, y, w, h, 6); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + w*0.33, y+3, 3, h-6); ctx.fillRect(x + w*0.62, y+3, 3, h-6);
+    if (!d){ ctx.strokeStyle = '#cfd6e4'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x+10, y); ctx.lineTo(x+10, y-12); ctx.lineTo(x+24, y-12); ctx.lineTo(x+24, y); ctx.stroke(); }
+    const t = performance.now()/60;
+    ctx.fillStyle = '#222'; [x+8, x+w-8].forEach(wx => { ctx.beginPath(); ctx.arc(wx, player.y-3, 4, 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + w - 9, y + 9, 2.4, 0, 7); ctx.fill(); // eye
+    if (player.onGround && state==='run'){ ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fillRect(x-6 - (t%6), player.y-2, 3, 2); }
+  }
+  function drawObs(o){
+    if (o.type === 'cone'){
+      ctx.fillStyle = '#ff7a2f';
+      ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x+o.w/2, o.y-o.h); ctx.lineTo(o.x+o.w, o.y); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(o.x+o.w*0.28, o.y-o.h*0.55, o.w*0.44, 4);
+    } else if (o.type === 'cart'){
+      ctx.fillStyle = '#9aa6bd'; rr(o.x, o.y-o.h, o.w, o.h-6, 4); ctx.fill();
+      ctx.fillStyle = '#6b7690'; ctx.fillRect(o.x+4, o.y-o.h+8, o.w-8, 3); ctx.fillRect(o.x+4, o.y-o.h+18, o.w-8, 3);
+      ctx.fillStyle = '#222'; [o.x+8, o.x+o.w-8].forEach(wx => { ctx.beginPath(); ctx.arc(wx, o.y-3, 4, 0, 7); ctx.fill(); });
+    } else {
+      const up = Math.sin(o.flap) > 0;
+      ctx.fillStyle = '#e8ecf4';
+      ctx.beginPath(); ctx.ellipse(o.x+o.w/2, o.y-o.h/2, 14, 7, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(o.x+12, o.y-o.h/2); ctx.lineTo(o.x+20, o.y-o.h/2 + (up?-16:14)); ctx.lineTo(o.x+28, o.y-o.h/2); ctx.fill();
+      ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(o.x+2, o.y-o.h/2); ctx.lineTo(o.x+8, o.y-o.h/2-3); ctx.lineTo(o.x+8, o.y-o.h/2+3); ctx.fill();
+    }
+  }
+  function draw(){
+    sky();
+    ctx.fillStyle = 'rgba(255,255,255,.08)';
+    for (const c of clouds){ ctx.beginPath(); ctx.ellipse(c.x, c.y, 40*c.s+20, 12*c.s+6, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#2a3550'; ctx.fillRect(0, GROUND, W, 2);
+    ctx.fillStyle = 'rgba(255,255,255,.12)';
+    const off = (performance.now()/1000*speed) % 60;
+    for (let x = -off; x < W; x += 60) ctx.fillRect(x, GROUND+14, 26, 3);
+    obs.forEach(drawObs);
+    drawSuitcase();
+    ctx.fillStyle = '#e8ecf4'; ctx.font = '600 18px -apple-system,Segoe UI,sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(String(Math.floor(score)).padStart(5,'0'), W-20, 34);
+    ctx.fillStyle = '#8a94a8'; ctx.font = '14px -apple-system,Segoe UI,sans-serif';
+    ctx.fillText(P().name + ' · best ' + P().best, W-20, 54);
+    ctx.textAlign = 'center';
+    if (state === 'ready'){
+      ctx.fillStyle = '#e8ecf4'; ctx.font = '600 24px -apple-system,Segoe UI,sans-serif';
+      ctx.fillText(P().name + ', tap or press Space to start', W/2, 110);
+    } else if (state === 'over'){
+      ctx.fillStyle = '#e8ecf4'; ctx.font = '700 28px -apple-system,Segoe UI,sans-serif';
+      ctx.fillText(newBest ? 'New personal best! ' + Math.floor(score) : 'Bumped! ' + Math.floor(score), W/2, 100);
+      ctx.fillStyle = '#8a94a8'; ctx.font = '16px -apple-system,Segoe UI,sans-serif';
+      ctx.fillText(save.mode === '2' ? turnMsg : 'Tap / Space to run again', W/2, 130);
+      if (save.mode === '2'){ ctx.fillText(P().name + ': tap / Space to run', W/2, 154); }
+    }
+    if (flash > 0){ ctx.fillStyle = `rgba(255,90,90,${flash})`; ctx.fillRect(0,0,W,260); }
+  }
+
+  function loop(now){
+    const dt = Math.min(0.05, (now - (last||now))/1000); last = now;
+    if (state === 'run') update(dt);
+    if (flash > 0) flash = Math.max(0, flash - dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- UI ----------
+  function ui(){
+    save.players.forEach((p, i) => {
+      document.getElementById('pn'+i).textContent = p.name;
+      const next = SKINS.find(s => s.need > p.miles);
+      document.getElementById('pk'+i).innerHTML = `Best ${p.best} · ${p.miles.toLocaleString()} lifetime miles<br>` +
+        (next ? `${(next.need - p.miles).toLocaleString()} miles to unlock ${next.name}` : 'Every suitcase unlocked ✨');
+      document.querySelector(`.card[data-p="${i}"]`).classList.toggle('sel', i === save.active);
+      if (save.mode === '2') document.getElementById('pk'+i).innerHTML += `<br>Rounds won: ${save.h2h[i]}`;
+    });
+    document.getElementById('mode').value = save.mode;
+    const box = document.getElementById('unlocks'); box.innerHTML = '';
+    SKINS.forEach((s, i) => {
+      const d = document.createElement('div'); const locked = P().miles < s.need;
+      d.className = 'sw' + (locked ? ' lock' : '') + (P().skin === i ? ' on' : '');
+      d.style.background = s.c; d.title = s.name + (locked ? ` — ${s.need} miles` : '');
+      d.onclick = () => { if (!locked){ P().skin = i; persist(); ui(); } };
+      box.appendChild(d);
+    });
+  }
+  document.querySelectorAll('.card').forEach(c => {
+    c.onclick = () => { if (state === 'run') return; save.active = +c.dataset.p; persist(); state = 'ready'; reset(); ui(); };
+    c.ondblclick = () => { const n = prompt('Name?', P().name); if (n && n.trim()){ P().name = n.trim().slice(0,14); persist(); ui(); } };
+  });
+
+  addEventListener('keydown', e => {
+    if (['Space','ArrowUp','KeyW'].includes(e.code)){ e.preventDefault(); jump(); }
+    if (['ArrowDown','KeyS'].includes(e.code)){ e.preventDefault(); player.duck = true; }
+  });
+  addEventListener('keyup', e => { if (['ArrowDown','KeyS'].includes(e.code)) player.duck = false; });
+  let ty = null;
+  cv.addEventListener('pointerdown', e => { ty = e.clientY; });
+  cv.addEventListener('pointermove', e => { if (ty !== null && e.clientY - ty > 25) player.duck = true; });
+  cv.addEventListener('pointerup', () => { if (!player.duck) jump(); player.duck = false; ty = null; });
+
+  document.getElementById('mode').onchange = e => { save.mode = e.target.value; round = [null, null]; turnMsg = ''; save.active = 0; persist(); state = 'ready'; reset(); ui(); };
+  reset(); ui(); requestAnimationFrame(loop);
+  window.__runner = {get state(){return state}, get score(){return score}, save:()=>save};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Baggage Blitz</title>
+<style>
+  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#8a94a8;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:960px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .top{display:flex;align-items:center;justify-content:space-between}
+  h1{font-size:20px;margin:0} a{color:var(--muted);text-decoration:none;font-size:14px}
+  .players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{background:var(--panel);border-radius:14px;padding:10px 14px;border:2px solid transparent;cursor:pointer}
+  .card.sel.p1{border-color:var(--p1)} .card.sel.p2{border-color:var(--p2)}
+  .card b{font-size:16px} .p1 b{color:var(--p1)} .p2 b{color:var(--p2)}
+  .card .k{color:var(--muted);font-size:13px;margin-top:3px}
+  canvas{width:100%;height:auto;display:block;border-radius:16px;touch-action:none;cursor:grab}
+  .levels{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+  .levels button{min-width:46px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;font-size:13px;cursor:pointer}
+  .levels button.cur{border-color:#ffd24a}
+  .levels button:disabled{opacity:.3;cursor:not-allowed}
+  .levels small{display:block;color:#ffd24a;font-size:11px;letter-spacing:1px}
+  .help{color:var(--muted);font-size:13px;text-align:center;line-height:1.5}
+  .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="theme-color" content="#0f1420">
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">‹ Arcade</a><h1>Baggage Blitz</h1><span style="width:50px"></span></div>
+  <div class="players">
+    <div class="card p1 sel" data-p="0"><b id="pn0">Michael</b><div class="k" id="pk0"></div></div>
+    <div class="card p2" data-p="1"><b id="pn1">Rachel</b><div class="k" id="pk1"></div></div>
+  </div>
+  <div style="display:flex;justify-content:center"><select id="mode" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
+  <canvas id="cv" width="1000" height="500"></canvas>
+  <div class="levels" id="levels"></div>
+  <div class="help">Drag back from the launcher and let go to fling a bag. Knock out every gremlin hiding in the crate towers.<br>
+  Wood crates break easily, steel ones don't. Leftover bags earn bonus points. Stars and unlocked levels save per player · R restarts.</div>
+</div>
+<script>
+(function(){
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const W = 1000, H = 500, GROUND = 450, SLING = {x: 160, y: 360};
+  const KEY = 'baggageblitz-save-v1';
+  let save = {active:0, players:[{name:'Michael',stars:{},unlocked:1,best:{}},{name:'Rachel',stars:{},unlocked:1,best:{}}]};
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.players) save = s; } catch(e){}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
+  const P = () => save.players[save.active];
+  save.mode = save.mode || '1'; let banner = 0;
+
+  // ---------- levels ----------
+  // Each piece: [type, x(center), y(bottom), w, h]. type: w=wood, s=steel, g=gremlin. y is the bottom edge.
+  const LV = [];
+  const tower = (x, floors, opt = {}) => { // simple stack: two posts + a plank per floor, gremlin inside
+    const out = []; let y = GROUND; const m = opt.mat || 'w';
+    for (let f = 0; f < floors; f++){
+      out.push([m, x - 30, y, 16, 60], [m, x + 30, y, 16, 60]);
+      if (f === 0 || opt.all) out.push(['g', x, y, 28, 28]);
+      y -= 60; out.push([opt.plank || 'w', x, y, 92, 14]); y -= 14;
+    }
+    if (opt.top) out.push(['g', x, y, 28, 28]);
+    return out;
+  };
+  LV.push({bags:4, parts:[...tower(700, 1, {top:true})]});
+  LV.push({bags:4, parts:[...tower(650, 1), ...tower(800, 2, {top:true})]});
+  LV.push({bags:4, parts:[...tower(720, 3, {top:true})]});
+  LV.push({bags:5, parts:[...tower(620, 1, {top:true}), ...tower(740, 2), ...tower(860, 1, {top:true})]});
+  LV.push({bags:4, parts:[...tower(700, 2, {mat:'s', top:true}), ['w', 820, GROUND, 20, 120], ['g', 870, GROUND, 28, 28]]});
+  LV.push({bags:5, parts:[...tower(640, 2, {all:true}), ...tower(820, 3, {mat:'s', plank:'w', top:true})]});
+  LV.push({bags:5, parts:[['s', 600, GROUND, 120, 40], ...tower(600, 2, {top:true}).map(p => [p[0], p[1], p[2] - 40, p[3], p[4]]), ...tower(800, 2, {all:true})]});
+  LV.push({bags:5, parts:[...tower(560, 1, {top:true}), ...tower(680, 2, {mat:'s'}), ...tower(800, 3, {top:true}), ['g', 900, GROUND, 28, 28]]});
+  LV.push({bags:6, parts:[...tower(640, 3, {mat:'s', all:true}), ...tower(820, 4, {top:true})]});
+  LV.push({bags:6, parts:[['s', 720, GROUND, 260, 30], ...tower(650, 3, {all:true}).map(p => [p[0], p[1], p[2]-30, p[3], p[4]]),
+                          ...tower(790, 3, {mat:'s', top:true}).map(p => [p[0], p[1], p[2]-30, p[3], p[4]]), ['g', 920, GROUND, 28, 28]]});
+
+  // ---------- physics (axis-aligned boxes + circle bag) ----------
+  let bodies, bag, bagsLeft, state, levelIdx, score, drag = null, settleT = 0, popups = [], trail = [];
+  const HP = {w: 40, s: 200, g: 5};
+  function mk(type, x, yb, w, h){
+    const mass = type === 's' ? w*h*0.004 : type === 'g' ? 0.9 : w*h*0.0015;
+    return {type, x, y: yb - h/2, w, h, vx: 0, vy: 0, inv: 1/mass, hp: HP[type], alive: true, hit: 0};
+  }
+  function loadLevel(i){
+    levelIdx = i; const L = LV[i];
+    bodies = L.parts.map(p => mk(...p));
+    bagsLeft = L.bags; score = 0; bag = null; state = 'aim'; settleT = 0; popups = []; trail = [];
+    for (let k = 0; k < 90; k++) step(1/120, true); // settle the towers before play
+    bodies.forEach(b => { b.vx = b.vy = 0; b.hp = HP[b.type]; });
+    ui();
+  }
+
+  function damage(b, amount){
+    if (!b.alive || amount <= 0) return;
+    b.hp -= amount; b.hit = 0.15;
+    if (b.hp <= 0){ b.alive = false; const pts = b.type === 'g' ? 1000 : b.type === 's' ? 300 : 100; score += pts;
+      popups.push({x: b.x, y: b.y, t: 1, s: '+' + pts, g: b.type === 'g'}); }
+  }
+
+  function collideBox(a, b, contacts){
+    const dx = b.x - a.x, dy = b.y - a.y, px = (a.w + b.w)/2 - Math.abs(dx), py = (a.h + b.h)/2 - Math.abs(dy);
+    if (px <= 0 || py <= 0) return;
+    if (px < py) contacts.push({a, b, nx: Math.sign(dx) || 1, ny: 0, pen: px});
+    else contacts.push({a, b, nx: 0, ny: Math.sign(dy) || 1, pen: py});
+  }
+  function collideBag(b, contacts){
+    const cx = Math.max(b.x - b.w/2, Math.min(bag.x, b.x + b.w/2)), cy = Math.max(b.y - b.h/2, Math.min(bag.y, b.y + b.h/2));
+    let dx = cx - bag.x, dy = cy - bag.y; const d = Math.hypot(dx, dy);
+    if (d >= bag.r) return;
+    if (d < 0.001){ dx = 0; dy = 1; } else { dx /= d; dy /= d; }
+    contacts.push({a: bag, b, nx: dx, ny: dy, pen: bag.r - d});
+  }
+
+  function step(dt, quiet){
+    const g = 900;
+    const live = bodies.filter(b => b.alive);
+    for (const b of live){ b.vy += g*dt; }
+    if (bag && bag.flying){ bag.vy += g*dt; }
+    const contacts = [];
+    for (let i = 0; i < live.length; i++){
+      for (let j = i + 1; j < live.length; j++) collideBox(live[i], live[j], contacts);
+      if (bag && bag.flying) collideBag(live[i], contacts);
+    }
+    // impact damage from approach speed
+    if (!quiet) for (const c of contacts){
+      const rv = (c.b.vx - c.a.vx)*c.nx + (c.b.vy - c.a.vy)*c.ny;
+      if (rv < -70){
+        const imp = (-rv - 70) * 0.2;
+        const ma = 1/c.a.inv, mb = 1/c.b.inv, tot = ma + mb;
+        damage(c.a, imp * (c.a === bag ? 0 : mb/tot) * 2);
+        damage(c.b, imp * (ma/tot) * 2 * (c.a === bag ? 1.6 : 1));
+      }
+    }
+    // velocity solver
+    for (let it = 0; it < 8; it++){
+      for (const c of contacts){
+        const {a, b, nx, ny} = c, ia = a.inv, ib = b.inv;
+        const rvx = b.vx - a.vx, rvy = b.vy - a.vy, vn = rvx*nx + rvy*ny;
+        if (vn > 0) continue;
+        const j = -(1 + 0.1) * vn / (ia + ib);
+        a.vx -= j*nx*ia; a.vy -= j*ny*ia; b.vx += j*nx*ib; b.vy += j*ny*ib;
+        // friction
+        const tx = -ny, ty = nx, vt = (b.vx - a.vx)*tx + (b.vy - a.vy)*ty;
+        let jt = -vt / (ia + ib); const lim = 0.6 * j; jt = Math.max(-lim, Math.min(lim, jt));
+        a.vx -= jt*tx*ia; a.vy -= jt*ty*ia; b.vx += jt*tx*ib; b.vy += jt*ty*ib;
+      }
+      // ground and walls
+      for (const b of live) groundContact(b, dt);
+      if (bag && bag.flying) groundBag(dt);
+    }
+    // integrate + position correction
+    for (const b of live){ b.x += b.vx*dt; b.y += b.vy*dt; }
+    if (bag && bag.flying){ bag.x += bag.vx*dt; bag.y += bag.vy*dt; }
+    for (const c of contacts){
+      const corr = Math.max(c.pen - 0.5, 0) * 0.5 / (c.a.inv + c.b.inv);
+      c.a.x -= corr*c.nx*c.a.inv; c.a.y -= corr*c.ny*c.a.inv; c.b.x += corr*c.nx*c.b.inv; c.b.y += corr*c.ny*c.b.inv;
+    }
+    for (const b of live){
+      if (b.y + b.h/2 > GROUND){ b.y = GROUND - b.h/2; }
+      if (b.x > W + 200 || b.x < -200) { if (b.type === 'g') damage(b, 999); else b.alive = false; }
+      b.hit = Math.max(0, b.hit - dt);
+    }
+    if (bag && bag.flying && bag.y + bag.r > GROUND) bag.y = GROUND - bag.r;
+  }
+  function groundContact(b, dt){
+    if (b.y + b.h/2 < GROUND - 0.5 || b.vy < 0) return;
+    if (b.vy > 160) damage(b, (b.vy - 160) * (b.type === 'g' ? 0.12 : 0.06));
+    b.vy = 0;
+    const f = 0.6 * 900 * dt * 1.0; b.vx = Math.abs(b.vx) <= f ? 0 : b.vx - Math.sign(b.vx) * f;
+  }
+  function groundBag(dt){
+    if (bag.y + bag.r < GROUND - 0.5 || bag.vy < 0) return;
+    bag.vy = bag.vy > 120 ? -bag.vy * 0.3 : 0;
+    bag.vx *= 0.985;
+  }
+
+  // ---------- launching ----------
+  const MAXPULL = 110, POWER = 7.8;
+  function pos(e){ const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height}; }
+  cv.addEventListener('pointerdown', e => {
+    if (state !== 'aim') { if (state === 'done') next(); return; }
+    const p = pos(e); if (Math.hypot(p.x - SLING.x, p.y - SLING.y) < 90){ drag = p; cv.setPointerCapture(e.pointerId); }
+  });
+  cv.addEventListener('pointermove', e => { if (drag) drag = pos(e); });
+  cv.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const v = pull(); drag = null;
+    if (Math.hypot(v.dx, v.dy) < 15) return;
+    bag = {x: SLING.x + v.dx, y: SLING.y + v.dy, r: 16, vx: -v.dx * POWER, vy: -v.dy * POWER, inv: 1/5, flying: true, hp: 1e9, alive: true, type: 'bag'};
+    bagsLeft--; state = 'fly'; settleT = 0; trail = [];
+  });
+  function pull(){ let dx = drag.x - SLING.x, dy = drag.y - SLING.y; const d = Math.hypot(dx, dy);
+    if (d > MAXPULL){ dx *= MAXPULL / d; dy *= MAXPULL / d; } return {dx, dy}; }
+
+  function gremlinsLeft(){ return bodies.filter(b => b.alive && b.type === 'g').length; }
+  function motion(){ let m = 0; for (const b of bodies) if (b.alive) m = Math.max(m, Math.abs(b.vx) + Math.abs(b.vy));
+    if (bag && bag.flying) m = Math.max(m, Math.abs(bag.vx) + Math.abs(bag.vy)); return m; }
+
+  function update(dt){
+    for (let i = 0; i < 4; i++) step(dt/4);
+    if (bag && bag.flying && Math.random() < 0.5) trail.push([bag.x, bag.y]);
+    popups.forEach(p => { p.t -= dt; p.y -= 30*dt; }); popups = popups.filter(p => p.t > 0);
+    banner = Math.max(0, banner - dt);
+    if (state === 'fly'){
+      settleT += dt;
+      const off = bag.x > W + 50 || bag.x < -50;
+      if ((settleT > 1.2 && motion() < 25) || settleT > 7 || off){
+        if (bag) bag.flying = false;
+        if (!gremlinsLeft()) finish(true);
+        else if (bagsLeft <= 0) finish(false);
+        else { state = 'aim'; bag = null; }
+      }
+    }
+  }
+
+  function finish(won){
+    state = 'done';
+    if (won){
+      score += bagsLeft * 1500;
+      const L = LV[levelIdx], max = 1000 * L.parts.filter(p => p[0] === 'g').length;
+      const stars = bagsLeft >= 2 ? 3 : bagsLeft === 1 ? 2 : 1;
+      const p = P(), k = levelIdx + 1;
+      p.stars[k] = Math.max(p.stars[k] || 0, stars); p.best[k] = Math.max(p.best[k] || 0, score);
+      p.unlocked = Math.max(p.unlocked, Math.min(LV.length, k + 1));
+      persist(); resultMsg = {won, stars, score};
+    } else resultMsg = {won, stars: 0, score};
+    ui();
+  }
+  let resultMsg = null;
+  function next(){
+    let target = (resultMsg && resultMsg.won && levelIdx + 1 < LV.length) ? levelIdx + 1 : levelIdx;
+    resultMsg = null;
+    if (save.mode === '2'){ P().cur = target; save.active = 1 - save.active; persist();
+      target = P().cur ?? (Math.min(P().unlocked, LV.length) - 1); banner = 2.2; }
+    loadLevel(target);
+  }
+
+  // ---------- drawing ----------
+  function rr(x, y, w, h, r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+  function draw(){
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#24365e'); g.addColorStop(1, '#4b6a96');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // distant terminal + plane tail
+    ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(380, 330, 600, 120); ctx.fillRect(420, 300, 120, 30);
+    ctx.beginPath(); ctx.moveTo(60, 450); ctx.lineTo(110, 300); ctx.lineTo(150, 300); ctx.lineTo(140, 450); ctx.fill();
+    ctx.fillStyle = '#3a4252'; ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.fillStyle = '#ffd24a'; for (let x = 20; x < W; x += 80) ctx.fillRect(x, GROUND + 22, 40, 4);
+    // launcher (baggage cart with a bungee)
+    ctx.fillStyle = '#9aa6bd'; rr(SLING.x - 40, 400, 80, 22, 4); ctx.fill();
+    ctx.fillStyle = '#222'; [SLING.x - 26, SLING.x + 26].forEach(x => { ctx.beginPath(); ctx.arc(x, 438, 10, 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#6b7690'; ctx.fillRect(SLING.x - 26, SLING.y - 10, 8, 52); ctx.fillRect(SLING.x + 18, SLING.y - 10, 8, 52);
+    let loaded = null;
+    if (state === 'aim' && bagsLeft > 0){ const v = drag ? pull() : {dx: 0, dy: 0}; loaded = {x: SLING.x + v.dx, y: SLING.y + v.dy};
+      ctx.strokeStyle = '#ff5c8a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(SLING.x - 22, SLING.y - 8); ctx.lineTo(loaded.x, loaded.y); ctx.lineTo(SLING.x + 22, SLING.y - 8); ctx.stroke();
+      if (drag){ // aiming dots
+        ctx.fillStyle = 'rgba(255,255,255,.5)'; let x = loaded.x, y = loaded.y, vx = -v.dx*POWER, vy = -v.dy*POWER;
+        for (let i = 0; i < 22; i++){ for (let k = 0; k < 4; k++){ vy += 900*0.012; x += vx*0.012; y += vy*0.012; } ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); }
+      }
+    } else { ctx.strokeStyle = '#ff5c8a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(SLING.x - 22, SLING.y - 8); ctx.lineTo(SLING.x + 22, SLING.y - 8); ctx.stroke(); }
+    // waiting bags
+    for (let i = 0; i < bagsLeft - (loaded ? 1 : 0); i++) drawBag(SLING.x - 80 - i*36, GROUND - 16, 0);
+    if (loaded) drawBag(loaded.x, loaded.y, 0);
+    // trail
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; trail.forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill(); });
+    // bodies
+    for (const b of bodies){ if (!b.alive) continue;
+      const x = b.x - b.w/2, y = b.y - b.h/2, dmg = 1 - b.hp / HP[b.type];
+      if (b.type === 'g'){
+        ctx.fillStyle = b.hit ? '#fff' : '#7bd389'; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.w/2, b.h/2, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#4e9a5c'; ctx.beginPath(); ctx.moveTo(b.x - 12, y + 6); ctx.lineTo(b.x - 16, y - 6); ctx.lineTo(b.x - 5, y + 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(b.x + 12, y + 6); ctx.lineTo(b.x + 16, y - 6); ctx.lineTo(b.x + 5, y + 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x - 5, b.y - 2, 4.5, 0, 7); ctx.arc(b.x + 5, b.y - 2, 4.5, 0, 7); ctx.fill();
+        ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(b.x - 4, b.y - 1, 2, 0, 7); ctx.arc(b.x + 6, b.y - 1, 2, 0, 7); ctx.fill();
+        ctx.fillRect(b.x - 4, b.y + 6, 8, 2);
+      } else {
+        ctx.fillStyle = b.hit ? '#fff' : b.type === 's' ? '#8e9bb3' : '#c98b4f'; ctx.fillRect(x, y, b.w, b.h);
+        ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, b.w - 2, b.h - 2);
+        if (b.type === 's'){ ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x + 3, y + 3, Math.max(2, b.w - 6), 3); }
+        if (dmg > 0.3){ ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1.5; ctx.beginPath();
+          ctx.moveTo(x + b.w*0.2, y + b.h*0.1); ctx.lineTo(x + b.w*0.5, y + b.h*0.5); ctx.lineTo(x + b.w*0.35, y + b.h*0.9); ctx.stroke(); }
+      }
+    }
+    if (bag && (bag.flying || state === 'fly')) drawBag(bag.x, bag.y, bag.x * 0.05);
+    popups.forEach(p => { ctx.globalAlpha = Math.min(1, p.t * 2); ctx.fillStyle = p.g ? '#ffd24a' : '#fff';
+      ctx.font = `700 ${p.g ? 22 : 15}px -apple-system,Segoe UI,sans-serif`; ctx.textAlign = 'center'; ctx.fillText(p.s, p.x, p.y); });
+    ctx.globalAlpha = 1;
+    // HUD
+    ctx.fillStyle = '#e8ecf4'; ctx.font = '600 18px -apple-system,Segoe UI,sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(`${P().name} · Level ${levelIdx + 1}`, 20, 32);
+    ctx.textAlign = 'right'; ctx.fillText(`Score ${score}`, W - 20, 32);
+    ctx.fillStyle = '#8a94a8'; ctx.font = '14px -apple-system,Segoe UI,sans-serif';
+    ctx.fillText(`Gremlins left ${gremlinsLeft()} · Bags ${bagsLeft}`, W - 20, 54);
+    if (banner > 0){ ctx.textAlign = 'center'; ctx.font = '700 30px -apple-system,Segoe UI,sans-serif';
+      ctx.fillStyle = save.active ? '#5cc8ff' : '#ff8a5c'; ctx.fillText(`${P().name}'s turn!`, W/2, 120); }
+    if (state === 'done' && resultMsg && save.mode === '2'){ ctx.textAlign = 'center'; ctx.fillStyle = '#e8ecf4'; ctx.font = '600 15px -apple-system,Segoe UI,sans-serif';
+      ctx.fillText(`Then pass to ${save.players[1 - save.active].name}`, W/2, 334); }
+    if (state === 'done' && resultMsg){
+      ctx.fillStyle = 'rgba(15,20,32,.75)'; rr(W/2 - 220, 140, 440, 170, 18); ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 30px -apple-system,Segoe UI,sans-serif';
+      ctx.fillText(resultMsg.won ? 'Level cleared!' : 'Out of bags!', W/2, 190);
+      ctx.font = '34px sans-serif'; ctx.fillStyle = '#ffd24a';
+      ctx.fillText(resultMsg.won ? '★'.repeat(resultMsg.stars) + '☆'.repeat(3 - resultMsg.stars) : '', W/2, 236);
+      ctx.fillStyle = '#8a94a8'; ctx.font = '16px -apple-system,Segoe UI,sans-serif';
+      ctx.fillText(resultMsg.won ? `Score ${resultMsg.score} · tap for ${levelIdx + 1 < LV.length ? 'next level' : 'a replay'}` : 'Tap to try again', W/2, 282);
+    }
+  }
+  function drawBag(x, y, rot){
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = '#ff8a5c'; rr(-16, -13, 32, 26, 6); ctx.fill();
+    ctx.strokeStyle = '#2a3550'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-7, -13); ctx.lineTo(-7, -19); ctx.lineTo(7, -19); ctx.lineTo(7, -13); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(-3, -13, 6, 26);
+    ctx.restore();
+  }
+
+  let last = 0;
+  function loop(now){ const dt = Math.min(0.033, (now - (last || now)) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+
+  // ---------- UI ----------
+  function ui(){
+    save.players.forEach((p, i) => {
+      const st = Object.values(p.stars).reduce((a, b) => a + b, 0);
+      document.getElementById('pn'+i).textContent = p.name;
+      document.getElementById('pk'+i).textContent = `★ ${st} / ${LV.length*3} stars · level ${p.unlocked} unlocked`;
+      document.querySelector(`.card[data-p="${i}"]`).classList.toggle('sel', i === save.active);
+    });
+    const box = document.getElementById('levels'); box.innerHTML = '';
+    LV.forEach((_, i) => { const b = document.createElement('button'); const s = P().stars[i+1] || 0;
+      b.innerHTML = `${i+1}<small>${'★'.repeat(s)}${'·'.repeat(3-s)}</small>`; b.disabled = i + 1 > P().unlocked;
+      b.className = i === levelIdx ? 'cur' : ''; b.onclick = () => loadLevel(i); box.appendChild(b); });
+  }
+  document.querySelectorAll('.card').forEach(c => {
+    c.onclick = () => { save.active = +c.dataset.p; persist(); loadLevel(Math.min(P().unlocked, LV.length) - 1); };
+    c.ondblclick = () => { const n = prompt('Name?', P().name); if (n && n.trim()){ P().name = n.trim().slice(0,14); persist(); ui(); } };
+  });
+  addEventListener('keydown', e => { if (e.code === 'KeyR') loadLevel(levelIdx); });
+  document.getElementById('mode').value = save.mode;
+  document.getElementById('mode').onchange = e => { save.mode = e.target.value; save.active = 0; save.players.forEach(p => delete p.cur); persist(); loadLevel(Math.min(P().unlocked, LV.length) - 1); };
+
+  loadLevel(Math.min(P().unlocked, LV.length) - 1); requestAnimationFrame(loop);
+  window.__bb = {get state(){return state}, get bodies(){return bodies}, gremlinsLeft, loadLevel, get bagsLeft(){return bagsLeft}, get score(){return score},
+    fire:(dx,dy)=>{drag={x:SLING.x+dx,y:SLING.y+dy}; cv.dispatchEvent(new PointerEvent('pointerup'));}, save:()=>save};
+})();
+</script>
+</body>
+</html>

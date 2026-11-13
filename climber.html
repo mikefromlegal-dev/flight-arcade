@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Gantry Climb</title>
+<style>
+  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#8a94a8;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:600px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .top{display:flex;align-items:center;justify-content:space-between}
+  h1{font-size:20px;margin:0} a{color:var(--muted);text-decoration:none;font-size:14px}
+  .scores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{background:var(--panel);border-radius:14px;padding:8px 14px}
+  .card b{font-size:15px} .p1 b{color:var(--p1)} .p2 b{color:var(--p2)}
+  .card .k{color:var(--muted);font-size:12px;margin-top:2px}
+  canvas{width:100%;height:auto;display:block;border-radius:16px;background:#121a2c;touch-action:none}
+  .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  select,button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+  .help{color:var(--muted);font-size:13px;text-align:center;line-height:1.5}
+  .touch{display:none;justify-content:space-between;align-items:center}
+  .dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,58px);gap:6px}
+  .touch button{padding:0;font-size:22px;border-radius:16px}
+  #tj{width:84px;height:84px;font-size:18px}
+  @media (pointer:coarse){ .touch{display:flex} }
+  .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="theme-color" content="#0f1420">
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">‹ Arcade</a><h1>Gantry Climb</h1><span style="width:50px"></span></div>
+  <div class="scores">
+    <div class="card p1"><b id="n1">Michael</b><div class="k" id="k1"></div></div>
+    <div class="card p2"><b id="n2">Rachel</b><div class="k" id="k2"></div></div>
+  </div>
+  <canvas id="cv" width="600" height="680"></canvas>
+  <div class="touch">
+    <div class="dpad"><span></span><button data-k="up">▲</button><span></span><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div>
+    <button id="tj">JUMP</button>
+  </div>
+  <div class="controls">
+    <select id="mode"><option value="1">1 player</option><option value="2">2 players race</option></select>
+    <select id="who"><option value="0">Michael plays</option><option value="1">Rachel plays</option></select>
+    <button id="restart">New run</button>
+  </div>
+  <div class="help" id="help"></div>
+</div>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const W = 600, H = 680;
+  const KEY = 'gantryclimb-save-v1';
+  let save = {mode:'1', who:0, names:['Michael','Rachel'], best:[0,0], bestLevel:[1,1], raceWins:[0,0]};
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch(e){}
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
+
+  // ---------- the gantry ----------
+  // Girder k (0 = top). Even girders slope down to the right, odd ones down to the left,
+  // so hatboxes zig-zag their way to the bottom.
+  const G = [];
+  for (let k = 0; k < 6; k++){
+    const base = 150 + k*92;
+    if (k === 5) G.push({x1: 0, x2: W, y1: base + 14, y2: base});
+    else if (k % 2 === 0) G.push({x1: 20, x2: 530, y1: base, y2: base + 14});
+    else G.push({x1: 70, x2: 580, y1: base + 14, y2: base});
+  }
+  const surf = (g, x) => { const t = (x - g.x1) / (g.x2 - g.x1); return g.y1 + (g.y2 - g.y1) * t; };
+  const on = (g, x) => x >= g.x1 && x <= g.x2;
+  // ladders join girder k (top) and k+1 (bottom)
+  const LADDERS = [[0, 440], [1, 160], [1, 360], [2, 470], [2, 250], [3, 130], [3, 390], [4, 480], [4, 280]]
+    .map(([k, x]) => ({k, x, top: surf(G[k], x), bot: surf(G[k+1], x)}));
+  const GOAL = {x: 470, k: 0};
+  const BOSS = {x: 70};
+
+  // ---------- state ----------
+  let players, boxes, level, throwT, state, msg, msgT, bossAnim = 0, stars = [];
+  for (let i = 0; i < 40; i++) stars.push([Math.random()*W, Math.random()*120]);
+
+  function mkPlayer(i){
+    return {i, x: i ? 560 : 40, y: 0, vy: 0, g: 5, air: false, climb: null, face: 1, w: 18, h: 26,
+            dead: 0, lives: 3, score: 0, jumped: new Set(), col: i ? '#5cc8ff' : '#ff8a5c', inv: 1.5};
+  }
+  function placeOnGirder(p, k){ p.g = k; p.y = surf(G[k], p.x); p.air = false; p.vy = 0; p.climb = null; }
+
+  function newRun(){
+    level = 1; players = [mkPlayer(0)];
+    if (save.mode === '2') players.push(mkPlayer(1));
+    players.forEach(p => placeOnGirder(p, 5));
+    startLevel();
+  }
+  function startLevel(){
+    boxes = []; throwT = 1.2; state = 'play';
+    players.forEach(p => { p.x = p.i ? 560 : 40; placeOnGirder(p, 5); p.dead = 0; p.inv = 1.5; p.jumped = new Set(); });
+    msg = 'Level ' + level; msgT = 1.4; ui();
+  }
+  const speed = () => 95 + level * 14;
+  const throwEvery = () => Math.max(1.0, 2.6 - level * 0.18);
+  const ladderChance = () => Math.min(0.55, 0.18 + level * 0.05);
+
+  // ---------- input ----------
+  const keys = {};
+  const CTRL = [ // per player
+    {left:['KeyA'], right:['KeyD'], up:['KeyW'], down:['KeyS'], jump:['Space','KeyF']},
+    {left:['ArrowLeft'], right:['ArrowRight'], up:['ArrowUp'], down:['ArrowDown'], jump:['Enter','Slash','ShiftRight']},
+  ];
+  const touch = {};
+  function held(i, act){
+    const sets = save.mode === '1' ? [CTRL[0], CTRL[1]] : [CTRL[i]];
+    if (i === 0 && touch[act]) return true;
+    return sets.some(s => s[act].some(k => keys[k]));
+  }
+  const jumpQ = [0, 0];
+  addEventListener('keydown', e => {
+    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    keys[e.code] = true;
+    if (!e.repeat){
+      if (CTRL[0].jump.includes(e.code)) jumpQ[0] = 0.12;
+      if (CTRL[1].jump.includes(e.code)) jumpQ[save.mode === '1' ? 0 : 1] = 0.12;
+      if (state === 'over' && (e.code === 'Space' || e.code === 'Enter')) newRun();
+    }
+  });
+  addEventListener('keyup', e => keys[e.code] = false);
+  document.querySelectorAll('.dpad button').forEach(b => {
+    const k = b.dataset.k;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); touch[k] = true; });
+    ['pointerup','pointerleave','pointercancel'].forEach(t => b.addEventListener(t, () => touch[k] = false));
+  });
+  $('tj').addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'over') newRun(); else jumpQ[0] = 0.12; });
+  cv.addEventListener('pointerdown', () => { if (state === 'over') newRun(); });
+
+  // ---------- update ----------
+  function updatePlayer(p, dt){
+    if (p.dead){ p.dead -= dt; if (p.dead <= 0){ p.dead = 0;
+        if (save.mode === '1' && p.lives <= 0){ gameOver(); return; }
+        p.x = p.i ? 560 : 40; placeOnGirder(p, 5); p.inv = 1.5; } return; }
+    p.inv = Math.max(0, p.inv - dt);
+    jumpQ[p.i] -= dt;
+    const L = held(p.i, 'left'), R = held(p.i, 'right'), U = held(p.i, 'up'), D = held(p.i, 'down');
+
+    if (p.climb){
+      const l = p.climb;
+      if (U) p.y -= 70*dt; if (D) p.y += 70*dt;
+      if (p.y <= l.top){ placeOnGirder(p, l.k); p.x = l.x; }
+      else if (p.y >= l.bot){ placeOnGirder(p, l.k + 1); p.x = l.x; }
+      return;
+    }
+    if (!p.air){
+      // start climbing?
+      for (const l of LADDERS){
+        if (Math.abs(p.x - l.x) < 9){
+          if (U && p.g === l.k + 1){ p.climb = l; p.x = l.x; p.y -= 1; return; }
+          if (D && p.g === l.k){ p.climb = l; p.x = l.x; p.y += 1; return; }
+        }
+      }
+      const v = 125;
+      if (L && !R){ p.x -= v*dt; p.face = -1; } else if (R && !L){ p.x += v*dt; p.face = 1; }
+      p.x = Math.max(8, Math.min(W - 8, p.x));
+      const g = G[p.g];
+      if (!on(g, p.x)){ p.air = true; p.vy = 0; p.vx = (p.face) * 60; }
+      else p.y = surf(g, p.x);
+      if (jumpQ[p.i] > 0 && !p.air){ jumpQ[p.i] = 0; p.air = true; p.vy = -330; p.vx = (L ? -1 : R ? 1 : 0) * v; }
+    } else {
+      const prev = p.y;
+      p.vy += 1100*dt; p.y += p.vy*dt; p.x += (p.vx || 0)*dt;
+      p.x = Math.max(8, Math.min(W - 8, p.x));
+      if (p.vy > 0){
+        for (let k = 0; k < G.length; k++){
+          const g = G[k]; if (!on(g, p.x)) continue; const s = surf(g, p.x);
+          if (prev <= s + 1 && p.y >= s){ p.y = s; p.air = false; p.g = k; p.vy = 0; p.vx = 0; break; }
+        }
+      }
+      if (p.y > H + 40){ hurt(p); }
+    }
+    // goal
+    if (!p.air && p.g === GOAL.k && Math.abs(p.x - GOAL.x) < 18) reachGoal(p);
+  }
+
+  function updateBoxes(dt){
+    throwT -= dt;
+    if (throwT <= 0){ throwT = throwEvery() * (0.75 + Math.random()*0.5);
+      boxes.push({x: BOSS.x + 24, y: surf(G[0], BOSS.x + 24), g: 0, air: false, vy: 0, ladder: null, r: 10, rot: 0, id: Math.random()});
+      bossAnim = 0.4; }
+    bossAnim = Math.max(0, bossAnim - dt);
+    for (const b of boxes){
+      if (b.ladder){ b.y += 120*dt; if (b.y >= b.ladder.bot){ b.g = b.ladder.k + 1; b.y = b.ladder.bot; b.ladder = null; } continue; }
+      const dir = b.g % 2 === 0 ? 1 : -1;
+      if (!b.air){
+        const nx = b.x + dir*speed()*dt;
+        // maybe drop down a ladder we roll over
+        for (const l of LADDERS) if (l.k === b.g && (b.x - l.x) * (nx - l.x) <= 0 && Math.random() < ladderChance()){ b.ladder = l; b.x = l.x; break; }
+        if (b.ladder) continue;
+        b.x = nx; b.rot += dir * speed() * dt / b.r;
+        const g = G[b.g];
+        if (!on(g, b.x)){ b.air = true; b.vy = 40; b.vx = dir * 60; } else b.y = surf(g, b.x);
+      } else {
+        const prev = b.y; b.vy += 1000*dt; b.y += b.vy*dt; b.x += b.vx*dt;
+        for (let k = b.g + 1; k < G.length; k++){ const g = G[k]; if (!on(g, b.x)) continue; const s = surf(g, b.x);
+          if (prev <= s && b.y >= s){ b.y = s; b.air = false; b.g = k; break; } }
+      }
+    }
+    boxes = boxes.filter(b => b.y < H + 30 && b.x > -30 && b.x < W + 30);
+  }
+
+  function collide(p){
+    if (state !== 'play' || p.dead || p.inv > 0) return;
+    for (const b of boxes){
+      const bx = b.x, by = b.y - b.r, px = p.x, py = p.y - p.h/2;
+      if (Math.abs(bx - px) < b.r + p.w/2 - 3 && Math.abs(by - py) < b.r + p.h/2 - 4){ hurt(p); return; }
+      // cleared a hatbox with a jump
+      if (p.air && !p.jumped.has(b.id) && Math.abs(bx - px) < 12 && py < by && by - py < 70){
+        p.jumped.add(b.id); p.score += 100; pops.push({x: px, y: py - 20, t: 0.8, s: '+100'}); }
+    }
+  }
+  let pops = [];
+  function hurt(p){
+    if (p.dead) return;
+    p.dead = 1.0; p.climb = null; p.air = false;
+    if (save.mode === '1'){ p.lives--; }
+  }
+
+  function reachGoal(p){
+    if (state !== 'play') return;
+    if (save.mode === '1'){
+      p.score += 1000 + level * 200; level++;
+      const w = save.who; save.best[w] = Math.max(save.best[w], p.score); save.bestLevel[w] = Math.max(save.bestLevel[w], level); persist();
+      state = 'between'; msg = 'Boarded! Level ' + level + ' next'; msgT = 1.6; setTimeout(startLevel, 1600);
+    } else {
+      save.raceWins[p.i]++; persist(); level++;
+      state = 'between'; msg = save.names[p.i] + ' wins the round!'; msgT = 1.8; setTimeout(startLevel, 1800);
+    }
+    ui();
+  }
+  function gameOver(){
+    state = 'over'; const p = players[0], w = save.who;
+    save.best[w] = Math.max(save.best[w], p.score); save.bestLevel[w] = Math.max(save.bestLevel[w], level); persist(); ui();
+  }
+
+  function update(dt){
+    if (msgT > 0) msgT -= dt;
+    pops.forEach(p => { p.t -= dt; p.y -= 30*dt; }); pops = pops.filter(p => p.t > 0);
+    if (state !== 'play') return;
+    updateBoxes(dt);
+    players.forEach(p => { updatePlayer(p, dt); collide(p); });
+  }
+
+  // ---------- drawing ----------
+  function draw(){
+    ctx.fillStyle = '#121a2c'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; stars.forEach(([x, y]) => ctx.fillRect(x, y, 2, 2));
+    // ladders
+    for (const l of LADDERS){
+      ctx.strokeStyle = '#7fd0e0'; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.moveTo(l.x - 9, l.top); ctx.lineTo(l.x - 9, l.bot); ctx.moveTo(l.x + 9, l.top); ctx.lineTo(l.x + 9, l.bot);
+      for (let y = l.top + 8; y < l.bot; y += 12){ ctx.moveTo(l.x - 9, y); ctx.lineTo(l.x + 9, y); }
+      ctx.stroke();
+    }
+    // girders
+    for (const g of G){
+      ctx.save(); ctx.translate(g.x1, g.y1); ctx.rotate(Math.atan2(g.y2 - g.y1, g.x2 - g.x1));
+      const len = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
+      ctx.fillStyle = '#e07a3a'; ctx.fillRect(0, 0, len, 12);
+      ctx.strokeStyle = '#8a3f18'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let x = 0; x < len; x += 16){ ctx.moveTo(x, 0); ctx.lineTo(x + 8, 12); ctx.lineTo(x + 16, 0); } ctx.stroke();
+      ctx.restore();
+    }
+    // goal: boarding pass
+    { const y = surf(G[0], GOAL.x), t = performance.now()/300;
+      ctx.fillStyle = '#ffd24a'; ctx.save(); ctx.translate(GOAL.x, y - 22 + Math.sin(t)*3);
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-16, -11, 32, 22, 4) : ctx.rect(-16,-11,32,22); ctx.fill();
+      ctx.fillStyle = '#2a3550'; ctx.font = '700 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✈︎', 0, 1);
+      ctx.restore(); }
+    // boss: Grumbot
+    { const x = BOSS.x, y = surf(G[0], x), arm = bossAnim > 0 ? -18 : 0;
+      ctx.fillStyle = '#9aa6bd'; ctx.fillRect(x - 22, y - 52, 44, 40);
+      ctx.fillStyle = '#6b7690'; ctx.fillRect(x - 18, y - 12, 12, 12); ctx.fillRect(x + 6, y - 12, 12, 12);
+      ctx.fillStyle = '#ff5c5c'; ctx.fillRect(x - 13, y - 42, 9, 7); ctx.fillRect(x + 4, y - 42, 9, 7);
+      ctx.fillStyle = '#2a3550'; ctx.fillRect(x - 12, y - 26, 24, 4);
+      ctx.strokeStyle = '#9aa6bd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - 52); ctx.lineTo(x, y - 64); ctx.stroke();
+      ctx.fillStyle = bossAnim > 0 ? '#ffd24a' : '#ff5c5c'; ctx.beginPath(); ctx.arc(x, y - 66, 4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#9aa6bd'; ctx.fillRect(x + 22, y - 44 + arm, 14, 8); }
+    // hatboxes
+    for (const b of boxes){
+      ctx.save(); ctx.translate(b.x, b.y - b.r); ctx.rotate(b.rot);
+      ctx.fillStyle = '#c56cf0'; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-b.r, 0); ctx.lineTo(b.r, 0); ctx.stroke();
+      ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    // players
+    for (const p of players){
+      if (p.dead && Math.floor(p.dead * 10) % 2) continue;
+      if (p.inv > 0 && Math.floor(p.inv * 12) % 2) continue;
+      const x = p.x, y = p.y;
+      ctx.fillStyle = p.col; ctx.fillRect(x - 8, y - 20, 16, 13);
+      ctx.fillStyle = '#2a3550'; ctx.fillRect(x - 7, y - 7, 5, 7); ctx.fillRect(x + 2, y - 7, 5, 7);
+      ctx.fillStyle = '#f2d2b6'; ctx.fillRect(x - 6, y - 30, 12, 10);
+      ctx.fillStyle = '#2a3550'; ctx.fillRect(x - 7, y - 33, 14, 5); ctx.fillRect(p.face > 0 ? x + 4 : x - 10, y - 30, 6, 2);
+      ctx.fillStyle = '#222'; ctx.fillRect(p.face > 0 ? x + 1 : x - 3, y - 27, 2, 3);
+      if (p.climb){ ctx.fillStyle = p.col; ctx.fillRect(x - 12, y - 22 + (Math.floor(y/6)%2)*4, 4, 8); ctx.fillRect(x + 8, y - 18 - (Math.floor(y/6)%2)*4, 4, 8); }
+    }
+    pops.forEach(p => { ctx.globalAlpha = Math.min(1, p.t*2); ctx.fillStyle = '#ffd24a'; ctx.font = '700 14px -apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(p.s, p.x, p.y); });
+    ctx.globalAlpha = 1;
+    // HUD
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#e8ecf4'; ctx.font = '600 16px -apple-system,Segoe UI,sans-serif';
+    if (save.mode === '1'){ const p = players[0];
+      ctx.fillText(`${save.names[save.who]} · Level ${level} · Score ${p.score}`, 14, 26);
+      ctx.textAlign = 'right'; ctx.fillText('♥'.repeat(Math.max(0, p.lives)), W - 14, 26); }
+    else { ctx.fillText(`Race · round ${level}`, 14, 26); ctx.textAlign = 'right';
+      ctx.fillText(`${save.names[0]} ${save.raceWins[0]} – ${save.raceWins[1]} ${save.names[1]}`, W - 14, 26); }
+    if (msgT > 0 || state === 'over'){
+      ctx.textAlign = 'center'; ctx.font = '700 28px -apple-system,Segoe UI,sans-serif';
+      const m = state === 'over' ? 'Game over — tap or Space' : msg;
+      ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillText(m, W/2 + 2, 92); ctx.fillStyle = '#fff'; ctx.fillText(m, W/2, 90);
+    }
+  }
+
+  let last = 0;
+  function loop(now){ const dt = Math.min(0.033, (now - (last || now)) / 1000); last = now;
+    const n = Math.ceil(dt / 0.008); for (let i = 0; i < n; i++) update(dt / n); draw(); requestAnimationFrame(loop); }
+
+  // ---------- UI ----------
+  function ui(){
+    $('n1').textContent = save.names[0]; $('n2').textContent = save.names[1];
+    for (let i = 0; i < 2; i++) $('k' + (i+1)).textContent = `Best ${save.best[i]} · level ${save.bestLevel[i]} · ${save.raceWins[i]} race wins`;
+    $('mode').value = save.mode; $('who').value = save.who; $('who').style.display = save.mode === '1' ? '' : 'none';
+    $('help').innerHTML = save.mode === '1'
+      ? 'Arrows or W A S D to move and climb · Space to jump · Hop hatboxes for +100 · Reach the ✈︎ boarding pass. 3 lives; each level is faster.'
+      : `<b class="p1">${save.names[0]}</b>: W A S D + Space · <b class="p2">${save.names[1]}</b>: arrows + Enter · First to the ✈︎ boarding pass wins the round.`;
+    $('who').options[0].text = save.names[0] + ' plays'; $('who').options[1].text = save.names[1] + ' plays';
+  }
+  $('mode').onchange = () => { save.mode = $('mode').value; persist(); newRun(); };
+  $('who').onchange = () => { save.who = +$('who').value; persist(); newRun(); };
+  $('restart').onclick = newRun;
+  [$('n1'), $('n2')].forEach((el, i) => el.ondblclick = () => { const n = prompt('Name?', save.names[i]); if (n && n.trim()){ save.names[i] = n.trim().slice(0,14); persist(); ui(); } });
+
+  newRun(); requestAnimationFrame(loop);
+  window.__gc = {get players(){return players}, get boxes(){return boxes}, get state(){return state}, get level(){return level}, keys, LADDERS, G, newRun, save:()=>save};
+})();
+</script>
+</body>
+</html>

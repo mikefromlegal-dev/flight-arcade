@@ -1,7 +1,8 @@
 // Offline cache for Flight Arcade. When adding a game: add its file to FILES and bump VERSION.
-const VERSION = 'flight-arcade-v2';
+const VERSION = 'flight-arcade-v4';
 const FILES = [
-  './', 'index.html', 'dots.html', 'runner.html', 'platformer.html', 'launcher.html', 'climber.html', 'maze.html',
+  './', 'index.html', 'dots.html', 'runner.html', 'platformer.html', 'launcher.html', 'climber.html', 'maze.html', 'know-us.html', 'last-gate.html', 'brick-burst.html', 'sky-puck.html',
+  'wildward/index.html', 'wildward/app.js', 'wildward/style.css', 'wildward/manifest.webmanifest',
   'manifest.webmanifest', 'icon-512.png', 'apple-touch-icon.png',
 ];
 

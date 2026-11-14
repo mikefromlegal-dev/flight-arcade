@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#f7f0df">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Wildward Games</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+<script>addEventListener("DOMContentLoaded",()=>{const b=document.getElementById("back");if(b)b.addEventListener("click",()=>{location.href="../index.html"},{capture:true})});</script>
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('../sw.js', {scope: '../'}).catch(() => {});</script>
+<style>.arcade-back{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:50;background:#193b3b;color:#faf6ec;text-decoration:none;font:600 13px system-ui,sans-serif;padding:8px 12px;border-radius:999px;opacity:.85}body:has(#play:not([hidden])) .arcade-back{display:none}</style>
+</head>
+<body>
+<header><a class="brand" href="#home"><span>✦</span> WILDWARD <small>GAMES</small></a><span class="header-note">little worlds, big adventures</span></header>
+<main>
+  <section id="home">
+    <div class="intro">
+      <p class="eyebrow">YOUR NEXT LITTLE ESCAPE</p>
+      <h1>Pick a world.<br><em>Find your story.</em></h1>
+      <p>Two pocket-sized adventures, made for curious minds.</p>
+    </div>
+    <div class="cards">
+      <button class="game-card island" data-open="island">
+        <div class="art"><span class="sun">✹</span><span class="cloud">☁</span><span class="island-shape">🌴</span><span class="wave">〰 〰 〰</span></div>
+        <div class="card-body">
+          <div class="tag">EXPLORATION · PUZZLES · A LITTLE MYSTERY</div>
+          <h2>Lantern Island</h2>
+          <p>A dark lighthouse, a cracked lens, hidden caves and a crab with opinions. Explore five places and bring the fishing boats home.</p>
+          <span class="progress" id="prog-island"></span>
+          <span class="go">Explore the island <b>↗</b></span>
+        </div>
+      </button>
+      <button class="game-card meadow" data-open="meadow">
+        <div class="art"><span class="sun">✿</span><span class="creature c1">◕ᴥ◕</span><span class="creature c2">•ᴗ•</span><span class="creature c3">◉ᴥ◉</span><span class="grass">♧ ♧ ♧ ♧ ♧</span></div>
+        <div class="card-body">
+          <div class="tag">CREATURE COLLECTING · TURN-BASED</div>
+          <h2>Meadow Pals</h2>
+          <p>Choose a partner, befriend 16 Pals across meadow, brook, burrow and grove, win three ribbons and find the legend of the shrine.</p>
+          <span class="progress" id="prog-meadow"></span>
+          <span class="go">Meet the Pals <b>↗</b></span>
+        </div>
+      </button>
+    </div>
+    <p class="footnote">Your progress is saved on this device. No account needed.</p>
+  </section>
+
+  <section id="play" hidden>
+    <div class="play-head">
+      <button id="back" class="back" aria-label="All games">←</button>
+      <div class="titles"><span id="game-label" class="eyebrow"></span><h1 id="game-title"></h1></div>
+      <button id="menu-btn" class="pill">☰ Menu</button>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="game" width="720" height="432" aria-label="Game world"></canvas>
+      <div id="hud" class="hud"></div>
+      <div id="area" class="area" hidden></div>
+      <div id="toast" class="toast" hidden></div>
+      <div id="dialog" class="dialog" hidden>
+        <div class="who" id="dlg-who"></div>
+        <div class="text" id="dlg-text"></div>
+        <div class="choices" id="dlg-choices"></div>
+        <div class="more" id="dlg-more">▼</div>
+      </div>
+      <div id="battle" class="battle" hidden></div>
+    </div>
+    <div class="pad" id="pad">
+      <div class="dpad">
+        <button data-dir="up" aria-label="Walk up">▲</button>
+        <button data-dir="left" aria-label="Walk left">◀</button>
+        <button data-dir="right" aria-label="Walk right">▶</button>
+        <button data-dir="down" aria-label="Walk down">▼</button>
+      </div>
+      <div class="ab">
+        <button id="btn-b" class="b" aria-label="Menu">☰</button>
+        <button id="btn-a" class="a" aria-label="Talk or interact">A</button>
+      </div>
+    </div>
+    <p class="tip">Walk with the arrows or WASD — or tap a spot to walk there. Press <b>A</b> / Space to talk and search, <b>☰</b> / M for your journal.</p>
+  </section>
+</main>
+
+<dialog id="sheet">
+  <div class="sheet-head"><div class="tabs" id="tabs"></div><button id="sheet-close" aria-label="Close">✕</button></div>
+  <div id="sheet-body" class="sheet-body"></div>
+</dialog>
+
+<dialog id="confirm">
+  <h2>Start over?</h2>
+  <p>This resets the progress for this game on this device.</p>
+  <div><button id="cancel-reset">Keep playing</button><button id="confirm-reset">Start over</button></div>
+</dialog>
+<a class="arcade-back" href="../index.html">‹ Arcade</a>
+</body>
+</html>

@@ -1,34 +1,44 @@
-# Handoff prompt for ChatGPT
+# Handoff prompt for another AI
 
-Copy everything below the line into ChatGPT. Attach `index.html` and `maze.html` from this folder so it can match the style.
+Copy everything below the line into ChatGPT, Gemini, Claude or any other assistant. If it can't browse, also attach `index.html`, `sw.js` and one example game (such as `maze.html`) from this folder.
 
 ---
 
-You're adding new games to "Flight Arcade," a small collection of browser games that two people (Michael and Rachel) play offline on a laptop and on their phones during flights. I've attached `index.html` (the menu) and `maze.html` (an example game) so you can match the conventions exactly.
+You're adding new games to **Flight Arcade**, a small collection of original browser games that two people (Michael and Rachel) play offline on a laptop and on their iPhones. The code is public at https://github.com/mikefromlegal-dev/flight-arcade, and the live site is https://mikefromlegal-dev.github.io/flight-arcade/. Read `index.html`, `sw.js` and one existing game (`maze.html` is a good example) before writing anything, so you match the conventions exactly.
+
+## Games already in the arcade (don't duplicate these)
+Last Gate (top-down arena vs bots), Brick Burst (paddle and bricks), Us, Obviously (couples quiz and prompts), Sky Puck (air hockey), Dots & Boxes, Carry-On Dash (endless runner), Jetpack Jo (side-scrolling platformer), Baggage Blitz (slingshot physics), Gantry Climb (ladders and rolling barrels), Maze Race, and two Wildward adventures in `wildward/`: Lantern Island (exploration and puzzles) and Meadow Pals (creature befriending). **Lantern Island is Rachel's favorite**, so cozy exploration, puzzle and story games are especially welcome.
 
 ## Hard requirements for every new game
-1. **One self-contained HTML file** (for example `snake.html`): inline CSS and JS only. No CDNs, fonts, images, fetch calls or external files, because everything must work in airplane mode.
-2. **An original game.** The genre or mechanics can be familiar, but don't copy any existing game's name, characters, art, music or level layouts.
-3. **A 1-player and 2-player mode**, chosen with a `<select id="mode">` (`1 player` / `2 players`). In 2-player mode, either both play on one keyboard (Player 1: W A S D + Space; Player 2: arrow keys + Enter) or they take turns with a clear "pass to Rachel" step and a head-to-head result. 1-player mode can use either key set.
-4. **Phones:** the game must be playable by touch. Show on-screen buttons under `@media (pointer:coarse)` when the game needs them, scale the canvas to its width (`width:100%;height:auto`), set `touch-action:none` on the play area, and include `<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">`.
-5. **Saved progress** in `localStorage` under one key named `<gamename>-save-v1`. Save levels reached, best scores and per-player stats, and use the editable default names `Michael` and `Rachel` (double-click a name to rename it). Wrap every `localStorage` call in try/catch so the game still runs if storage is blocked. Games should get harder or unlock things over time, so there's a reason to come back.
-6. **Matching look:** dark theme with these CSS variables:
-   `--bg:#0f1420; --panel:#182033; --text:#e8ecf4; --muted:#8a94a8; --line:#2a3550; --p1:#ff8a5c` (Player 1 orange) and `--p2:#5cc8ff` (Player 2 blue).
-   Use the system font stack `-apple-system, BlinkMacSystemFont, "SF Pro Text", Segoe UI, Roboto, sans-serif`, rounded cards (`border-radius:14px`), a `max-width` centered `.wrap` with 16px padding, and a `‹ Arcade` link back to `index.html` in the top-left.
-7. **Smooth play:** use `requestAnimationFrame` with a delta-time cap (`Math.min(0.033, dt)`) and fixed sub-steps for physics, so the speed is the same on 60 Hz and 120 Hz screens.
+1. **One self-contained HTML file in the root folder** (for example `snake.html`): inline CSS and JS only. No CDNs, web fonts, images, `fetch` calls or external files, because it must work in airplane mode.
+2. **An original game.** Familiar genres and mechanics are fine, but don't copy any existing game's name, characters, art, music or levels.
+3. **1-player and 2-player modes**, picked with `<select id="mode">`. In 2-player, either both play on one keyboard (Player 1: W A S D + Space; Player 2: arrow keys + Enter), both play on one phone screen (each person gets their own half), or they take turns with a clear "Pass to Rachel" step and a head-to-head result.
+4. **Phone-first.**
+   - Playable by touch: show on-screen buttons under `@media (pointer:coarse)` when needed, and use a canvas with `width:100%;height:auto;touch-action:none`.
+   - Add a **landscape layout**: with the phone sideways (`@media (orientation:landscape) and (max-height:540px)`), the game fills the screen height and touch buttons float in the corners with `position:fixed`. Copy this block from `maze.html`.
+   - Add the viewport meta tag `width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no` and respect `env(safe-area-inset-*)`.
+5. **Saved progress** in `localStorage` under one key named `<gamename>-save-v1`, with every access wrapped in try/catch. Save levels, best scores and per-player stats, using editable default names "Michael" and "Rachel". The game should grow over time (levels, unlocks, chapters) so there's a reason to come back.
+6. **Matching look.**
+   - Dark theme with these CSS variables: `--bg:#0f1420; --panel:#182033; --text:#e8ecf4; --muted:#8a94a8; --line:#2a3550; --p1:#ff8a5c` (Player 1, orange) and `--p2:#5cc8ff` (Player 2, blue).
+   - The system font stack, 14px rounded panels, and a centered `.wrap` with 16px padding.
+   - A `‹ Arcade` link to `index.html` in the top-left.
+7. **Offline and home-screen tags.** Copy the `<link rel="manifest">`, `apple-touch-icon`, `apple-mobile-web-app-*` meta tags and the one-line service-worker `<script>` from the `<head>` of `maze.html`.
+8. **Smooth play:** use `requestAnimationFrame` with a delta-time cap (`Math.min(0.033, dt)`) and fixed physics sub-steps, so speed is the same on 60 Hz and 120 Hz screens.
 
-## Wiring it into the arcade
-- In `index.html`, add one card inside `.wrap` in the same format as the others:
-  `<a class="g" href="snake.html"><span class="tag">1–2 players</span><b>Game Name</b><span>One-sentence pitch.</span></a>`
-- If the folder has a `sw.js` (offline cache for phones), add the new filename to its `FILES` list and bump its `VERSION` string. Otherwise phones won't pick up the new game offline.
+## Wiring it in (all three are required)
+1. Add a card to `index.html` in the same format as the others, and update the game count in the intro line:
+   `<a class="g" href="snake.html"><span class="tag">1–2 players</span><b>Game Name</b><span>One-sentence pitch.</span></a>`
+2. In `sw.js`, add the filename to the `FILES` list **and bump `VERSION`** (for example `flight-arcade-v4` → `flight-arcade-v5`). Otherwise phones won't get the new game offline.
+3. Add the game's name to the list in `README.md`.
+
+## Before you hand it back
+- **Check it actually runs.** Open it in a browser, or at least re-read every line of the script for syntax errors. One missing `+` in an earlier game stopped the whole thing from starting.
+- Play a full round in both modes and confirm the save survives a page reload.
+- Confirm nothing scrolls sideways at 375 px wide or with the phone sideways.
 
 ## What to send back
-- The complete new game file(s), ready to save into the `Flight Games` folder.
-- The exact lines to add to `index.html` (and `sw.js` if it exists).
-- Controls for both modes in one or two lines.
+- The complete new game file(s).
+- The exact edits to `index.html`, `sw.js` and `README.md`.
+- Controls for both modes in one or two lines, and anything you could not test.
 
-Games already in the arcade, so don't repeat these: Dots & Boxes, an endless runner (Carry-On Dash), a side-scrolling platformer (Jetpack Jo), a slingshot physics game (Baggage Blitz), a ladders-and-rolling-barrels climber (Gantry Climb) and a maze race.
-
-Ideas that would fit well: a snake-style duel, a Breakout-style brick game with co-op paddles, an air-hockey game for two thumbs on one phone, a word-guessing game, Battleship-style hidden grids with pass-the-phone, or a rhythm or reaction game.
-
-Start with **two games**: an air-hockey style game (both players on one phone or laptop, plus a computer opponent for 1-player) and a Breakout-style brick game with endless generated levels (1 player, or 2 players taking turns with separate saved progress).
+Ideas that would fit well: a cozy island-farming or treehouse-building game, a two-player word or drawing-guessing game, a snake duel, a Battleship-style pass-the-phone game, a rhythm tapper, a mini golf course, or a co-op puzzle-room escape.

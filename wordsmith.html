@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Wordsmith</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="theme-color" content="#0f1420">
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<style>
+  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#8a94a8;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff;
+        --sq:#f3ecdc;--tw:#e8735f;--dw:#f2b0a3;--tl:#4f8fc8;--dl:#a9cdea;--tile:#f6e2b3}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:1000px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px 16px;display:flex;flex-direction:column;gap:10px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .top h1{font-size:20px;margin:0}
+  a{color:var(--muted);text-decoration:none;font-size:14px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
+  .main{display:flex;flex-direction:column;gap:10px;align-items:center;min-width:0}
+  .scores{display:flex;gap:8px;width:100%}
+  .pl{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px;display:flex;align-items:center;gap:8px;min-width:0}
+  .pl.turn{border-color:#f2c94c;box-shadow:0 0 0 2px #f2c94c33}
+  .pl .nm{font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pl .sc{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+  .pl.p0 .sc{color:var(--p1)}.pl.p1 .sc{color:var(--p2)}
+  .boardwrap{width:100%;max-width:min(100%,640px);overflow:auto;border-radius:10px;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+  .board{--n:15;width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(15,1fr);gap:2px;padding:4px;background:#c9b48f;border-radius:10px;touch-action:none}
+  .zoom .board{width:180%}
+  .c{position:relative;background:var(--sq);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:clamp(6px,1.35vw,10px);font-weight:800;color:#0009;container-type:size}
+  .c.tw{background:var(--tw);color:#fff}.c.dw{background:var(--dw);color:#7a2e22}.c.tl{background:var(--tl);color:#fff}.c.dl{background:var(--dl);color:#1d4e78}
+  .c.star::after{content:"★";font-size:150%;color:#7a2e22}
+  .c.drop{outline:3px solid #f2c94c;outline-offset:-2px}
+  .t{position:absolute;inset:1px;border-radius:4px;background:linear-gradient(160deg,#fbecc6,var(--tile));box-shadow:inset 0 -2px 0 #c9a86a,0 1px 2px #0006;display:flex;align-items:center;justify-content:center;color:#2b2116;font-weight:800;font-size:62cqh;line-height:1}
+  .t i{position:absolute;right:7%;bottom:3%;font-style:normal;font-size:26cqh;font-weight:700}
+  .t.blank{color:#9b5a20}
+  .t.new{background:linear-gradient(160deg,#fff4c9,#f5d67a);box-shadow:inset 0 -2px 0 #d4a53a,0 0 0 2px #f2c94c}
+  .t.bad{box-shadow:inset 0 -2px 0 #c9a86a,0 0 0 2px #e8483a}
+  .t.last{box-shadow:inset 0 -2px 0 #c9a86a,0 0 0 2px #5cc8ff}
+  .rackrow{display:flex;gap:6px;justify-content:center;width:100%;max-width:640px;touch-action:none}
+  .rt{width:min(13vw,62px);aspect-ratio:1;border-radius:8px;background:linear-gradient(160deg,#fbecc6,var(--tile));box-shadow:inset 0 -3px 0 #c9a86a,0 3px 6px #0006;display:flex;align-items:center;justify-content:center;color:#2b2116;font-weight:800;font-size:min(7vw,32px);position:relative;cursor:grab;transition:transform .12s}
+  .rt i{position:absolute;right:8%;bottom:4%;font-style:normal;font-size:40%;font-weight:700}
+  .rt.used{opacity:.18}
+  .rt.sel{transform:translateY(-6px);box-shadow:inset 0 -3px 0 #c9a86a,0 0 0 3px #f2c94c}
+  .rt.empty{background:#ffffff0d;box-shadow:inset 0 0 0 2px #ffffff14;cursor:default}
+  .ghost{position:fixed;z-index:80;pointer-events:none;width:58px;height:58px;transform:translate(-50%,-75%);border-radius:8px;background:linear-gradient(160deg,#fff4c9,#f5d67a);box-shadow:0 12px 20px #0008;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:#2b2116}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.45}
+  button.play{background:#2f6f5e;border-color:#3d8a75;min-width:120px}
+  .status{text-align:center;color:var(--muted);font-size:14px;min-height:20px}
+  .side{display:flex;flex-direction:column;gap:10px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .card h3{margin:0 0 8px;font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+  .card label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+  .log{max-height:260px;overflow:auto;font-size:13px;line-height:1.55}
+  .log b{color:var(--text)}.log span{color:var(--muted)}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px;color:var(--muted)}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+  .ov{position:fixed;inset:0;background:#0b0f1acc;display:none;align-items:center;justify-content:center;z-index:90;padding:16px}
+  .ov.show{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;text-align:center;max-width:380px;width:100%;box-shadow:0 20px 50px #000a}
+  .modal h2{margin:0 0 8px}
+  .modal p{color:var(--muted);margin:6px 0 14px}
+  .letters{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}
+  .letters button{padding:8px 0;font-size:18px;font-weight:800}
+  .swaprack{display:flex;gap:6px;justify-content:center;margin:10px 0}
+  .swaprack .rt{width:44px;font-size:22px}
+  .swaprack .rt.pick{box-shadow:inset 0 -3px 0 #c9a86a,0 0 0 3px #e8483a;transform:translateY(-4px)}
+  @media (max-width:860px){.layout{grid-template-columns:1fr}.side{order:2}.log{max-height:140px}}
+  @media (orientation:landscape) and (max-height:540px){
+    .wrap{max-width:none;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}
+    .top{display:none}
+    .layout{grid-template-columns:auto minmax(240px,1fr);gap:10px}
+    .boardwrap{width:calc(100dvh - 14px);max-width:none}
+    .main{order:0}
+    .side .rackcard{order:-1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">‹ Arcade</a><h1>🔤 Wordsmith</h1><span style="width:60px"></span></div>
+  <div class="layout">
+    <div class="main">
+      <div class="scores" id="scores"></div>
+      <div class="boardwrap" id="bw"><div class="board" id="board"></div></div>
+      <div class="status" id="status"></div>
+      <div class="rackrow" id="rack"></div>
+      <div class="actions">
+        <button class="play" id="play" disabled>Play</button>
+        <button id="shuffle">⤮ Shuffle</button>
+        <button id="recall">↩︎ Recall</button>
+        <button id="swap">Swap</button>
+        <button id="pass">Pass</button>
+        <button id="zoom">🔍 Zoom</button>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h3>Game</h3>
+        <label>Players <select id="mode"><option value="1">1 player vs computer</option><option value="2">2 players · pass &amp; play</option></select></label>
+        <label id="lvlrow">Computer <select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select></label>
+        <label id="whorow">You are <select id="me"><option value="0">Michael</option><option value="1">Rachel</option></select></label>
+        <button id="new" style="width:100%;margin-top:6px">New game</button>
+      </div>
+      <div class="card"><h3>Moves · <span id="bag"></span></h3><div class="log" id="log"></div></div>
+      <div class="card"><h3>Board</h3><div class="legend"><span><i style="background:var(--tw)"></i>3× word</span><span><i style="background:var(--dw)"></i>2× word</span><span><i style="background:var(--tl)"></i>3× letter</span><span><i style="background:var(--dl)"></i>2× letter</span></div>
+        <p style="font-size:12px;color:var(--muted);margin:8px 0 0">First word covers the ★. Use all 7 tiles in one turn for a +40 bonus. Tap a placed tile to take it back.</p></div>
+      <div class="card"><h3>Record</h3><div id="record" style="font-size:13px;color:var(--muted);line-height:1.6"></div></div>
+    </div>
+  </div>
+</div>
+<div class="ov" id="ov"><div class="modal" id="modal"></div></div>
+<script src="words.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+/* ---------------------------------------------------------- dictionary */
+const WORDS = window.WORDS || [];
+function lb(p) { let lo = 0, hi = WORDS.length; while (lo < hi) { const m = (lo + hi) >> 1; if (WORDS[m] < p) lo = m + 1; else hi = m; } return lo; }
+const isWord = w => { const i = lb(w); return i < WORDS.length && WORDS[i] === w; };
+const isPrefix = p => { const i = lb(p); return i < WORDS.length && WORDS[i].startsWith(p); };
+const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/* ---------------------------------------------------------- tiles & board (original values and layout) */
+const VAL = { A: 1, B: 4, C: 4, D: 2, E: 1, F: 4, G: 3, H: 3, I: 1, J: 10, K: 5, L: 2, M: 4, N: 2, O: 1, P: 4, Q: 10, R: 1, S: 1, T: 1, U: 2, V: 5, W: 4, X: 8, Y: 3, Z: 10, '?': 0 };
+const COUNT = { E: 12, A: 9, I: 9, O: 8, N: 6, R: 6, T: 6, S: 4, L: 4, U: 4, D: 4, G: 3, B: 2, C: 2, M: 2, P: 2, F: 2, H: 2, V: 2, W: 2, Y: 2, K: 1, J: 1, X: 1, Q: 1, Z: 1, '?': 2 };
+const BONUS = 40, CENTER = 112;
+const PREM = Array(225).fill('');
+(function layout() {
+  const quarter = { tw: [[0, 4], [4, 0]], dw: [[1, 1], [2, 6], [6, 2], [4, 4]], tl: [[0, 0], [3, 3], [5, 5], [1, 7]], dl: [[2, 2], [3, 7], [1, 5], [5, 1], [6, 6], [0, 7]] };
+  for (const [kind, list] of Object.entries(quarter)) for (const [r, c] of list) {
+    for (const [rr, cc] of [[r, c], [c, r], [14 - r, c], [r, 14 - c], [14 - r, 14 - c], [14 - c, r], [c, 14 - r], [14 - c, 14 - r]]) if (!PREM[rr * 15 + cc]) PREM[rr * 15 + cc] = kind;
+  }
+  PREM[CENTER] = 'dw';
+})();
+
+/* ---------------------------------------------------------- save */
+const KEY = 'wordsmith-save-v1';
+let save = { names: ['Michael', 'Rachel'], me: 0, mode: '1', level: 2, record: { ai: { 1: [0, 0], 2: [0, 0], 3: [0, 0] }, h2h: [0, 0, 0], best: 0, bestWord: '' }, game: null, zoom: false };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+
+/* ---------------------------------------------------------- game state */
+let S;           // { board:[225], bag:[], players:[{name, score, rack:[{id,ch}], ai}], turn, log:[], scoreless, over, last:[] }
+let pending = []; // [{i, id, ch, l}]
+let selTile = null, uid = 1;
+function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function draw(p) { while (p.rack.length < 7 && S.bag.length) p.rack.push({ id: uid++, ch: S.bag.pop() }); }
+function newGame() {
+  const bag = []; for (const [ch, n] of Object.entries(COUNT)) for (let i = 0; i < n; i++) bag.push(ch);
+  shuffleArr(bag);
+  const solo = save.mode === '1';
+  const players = solo
+    ? [{ name: save.names[save.me], score: 0, rack: [], ai: false }, { name: ['', 'Easy', 'Medium', 'Hard'][save.level] + ' computer', score: 0, rack: [], ai: true }]
+    : [{ name: save.names[0], score: 0, rack: [], ai: false }, { name: save.names[1], score: 0, rack: [], ai: false }];
+  S = { board: Array(225).fill(null), bag, players, turn: Math.random() < .5 ? 0 : 1, log: [], scoreless: 0, over: false, last: [] };
+  if (solo) S.turn = 0;
+  for (const p of S.players) draw(p);
+  pending = []; selTile = null;
+  save.game = S; persist();
+  render(); startTurn();
+}
+const curP = () => S.players[S.turn];
+
+/* ---------------------------------------------------------- rules & scoring */
+function cellAt(board, i) { return board[i] ? board[i].l : null; }
+function analyze(board, placed) {
+  if (!placed.length) return { ok: false, err: '' };
+  const B = board.slice(); for (const p of placed) B[p.i] = { l: p.l, blank: p.blank, n: 1 };
+  const rows = new Set(placed.map(p => Math.floor(p.i / 15))), cols = new Set(placed.map(p => p.i % 15));
+  if (rows.size > 1 && cols.size > 1) return { ok: false, err: 'Tiles must be in one line' };
+  const empty = board.every(c => !c);
+  if (empty && !placed.some(p => p.i === CENTER)) return { ok: false, err: 'The first word must cover the ★' };
+  let dir = rows.size === 1 && placed.length > 1 ? 1 : cols.size === 1 && placed.length > 1 ? 15 : 0;
+  if (!dir) { const i = placed[0].i, c = i % 15; dir = (c > 0 && B[i - 1]) || (c < 14 && B[i + 1]) ? 1 : 15; }
+  // contiguous run
+  const idx = placed.map(p => p.i).sort((a, b) => a - b);
+  for (let i = idx[0]; i <= idx[idx.length - 1]; i += dir) if (!B[i]) return { ok: false, err: 'There’s a gap in your word' };
+  const wordAt = (i, d) => {
+    const lineStart = d === 1 ? i - (i % 15) : i % 15, lineEnd = d === 1 ? lineStart + 14 : 210 + (i % 15);
+    let s = i; while (s - d >= lineStart && B[s - d]) s -= d;
+    let e = i; while (e + d <= lineEnd && B[e + d]) e += d;
+    const cells = []; for (let k = s; k <= e; k += d) cells.push(k);
+    return cells;
+  };
+  const words = [];
+  const main = wordAt(idx[0], dir); if (main.length >= 2) words.push(main);
+  const perp = dir === 1 ? 15 : 1;
+  for (const p of placed) { const w = wordAt(p.i, perp); if (w.length >= 2) words.push(w); }
+  if (!words.length) return { ok: false, err: empty ? 'Words need at least two letters' : 'Connect to tiles already on the board' };
+  if (!empty) {
+    const touches = words.some(w => w.some(k => board[k])) ;
+    if (!touches) return { ok: false, err: 'Connect to tiles already on the board' };
+  }
+  let total = 0; const out = [], bad = [];
+  for (const cells of words) {
+    const word = cells.map(k => B[k].l).join('');
+    let sum = 0, mult = 1;
+    for (const k of cells) {
+      const t = B[k], v = t.blank ? 0 : VAL[t.l];
+      if (t.n) { const pm = PREM[k]; sum += v * (pm === 'dl' ? 2 : pm === 'tl' ? 3 : 1); if (pm === 'dw') mult *= 2; if (pm === 'tw') mult *= 3; }
+      else sum += v;
+    }
+    const sc = sum * mult; total += sc;
+    out.push({ word, score: sc, cells });
+    if (!isWord(word)) bad.push({ word, cells });
+  }
+  const bonus = placed.length === 7 ? BONUS : 0; total += bonus;
+  if (bad.length) return { ok: false, err: `${bad.map(b => b.word).join(', ')} ${bad.length > 1 ? 'aren’t words' : 'isn’t a word'}`, bad, words: out, total };
+  return { ok: true, words: out, total, bonus };
+}
+
+/* ---------------------------------------------------------- computer player */
+function hasNeighbor(board, i) { const r = Math.floor(i / 15), c = i % 15; return (r > 0 && board[i - 15]) || (r < 14 && board[i + 15]) || (c > 0 && board[i - 1]) || (c < 14 && board[i + 1]); }
+function crossOK(board, i, L, dir) {
+  const d = dir === 1 ? 15 : 1; // perpendicular step
+  const lineStart = d === 1 ? i - (i % 15) : i % 15, lineEnd = d === 1 ? lineStart + 14 : 210 + (i % 15);
+  if (!((i - d >= lineStart && board[i - d]) || (i + d <= lineEnd && board[i + d]))) return true;
+  let s = i; while (s - d >= lineStart && board[s - d]) s -= d;
+  let w = ''; for (let k = s; k <= lineEnd; k += d) { if (k === i) w += L; else if (board[k]) w += board[k].l; else if (k > i) break; else w = ''; }
+  return isWord(w);
+}
+function findMoves(board, rack, ms) {
+  const t0 = performance.now(), found = new Map(), empty = board.every(c => !c);
+  let stop = false;
+  for (const dir of [1, 15]) {
+    for (let line = 0; line < 15 && !stop; line++) {
+      const at = k => dir === 1 ? line * 15 + k : k * 15 + line;
+      const anchor = []; for (let k = 0; k < 15; k++) { const i = at(k); anchor[k] = !board[i] && (empty ? i === CENTER : hasNeighbor(board, i)); }
+      if (!anchor.some(Boolean)) continue;
+      for (let s = 0; s < 15 && !stop; s++) {
+        if (s > 0 && board[at(s - 1)]) continue;
+        let e = 0, reach = false; for (let k = s; k < 15; k++) { if (anchor[k] || board[at(k)] && k > s) { reach = true; break; } if (!board[at(k)]) { if (++e > rack.length) break; } }
+        if (!reach && !anchor[s]) continue;
+        const dfs = (k, w, placed, rk, linked) => {
+          if (stop) return;
+          if (performance.now() - t0 > ms) { stop = true; return; }
+          if (k < 15 && board[at(k)]) { const nw = w + board[at(k)].l; if (isPrefix(nw)) dfs(k + 1, nw, placed, rk, true); return; }
+          if (placed.length && linked && w.length >= 2 && isWord(w)) {
+            const key = placed.map(p => p.i + p.l + (p.blank ? '*' : '')).join('|');
+            if (!found.has(key)) found.set(key, placed);
+          }
+          if (k >= 15 || !rk.length) return;
+          const i = at(k), tried = new Set();
+          for (let j = 0; j < rk.length; j++) {
+            const ch = rk[j]; if (tried.has(ch)) continue; tried.add(ch);
+            for (const L of (ch === '?' ? ALPHA : ch)) {
+              const nw = w + L; if (!isPrefix(nw) || !crossOK(board, i, L, dir)) continue;
+              dfs(k + 1, nw, placed.concat([{ i, l: L, blank: ch === '?' }]), rk.slice(0, j).concat(rk.slice(j + 1)), linked || anchor[k]);
+            }
+          }
+        };
+        dfs(s, '', [], rack.slice(), false);
+      }
+    }
+  }
+  const moves = [];
+  for (const placed of found.values()) { const a = analyze(board, placed); if (a.ok) moves.push({ placed, score: a.total, words: a.words }); }
+  return moves.sort((a, b) => b.score - a.score);
+}
+function aiChoose(moves) {
+  if (!moves.length) return null;
+  const lvl = save.level;
+  if (lvl >= 3) return moves[0];
+  const pool = lvl === 1 ? moves.filter(m => m.placed.length <= 4) : moves;
+  const list = pool.length ? pool : moves;
+  const pct = lvl === 1 ? .55 : .2; // easy plays middling words, medium plays good ones
+  const i = Math.min(list.length - 1, Math.floor(list.length * pct * Math.random() + (lvl === 1 ? list.length * .25 : 0)));
+  return list[i];
+}
+
+/* ---------------------------------------------------------- turns */
+function startTurn() {
+  render();
+  if (S.over) return;
+  const p = curP();
+  if (p.ai) { setStatus('The computer is thinking…'); setTimeout(aiTurn, 350); return; }
+  if (save.mode === '2') showModal(`<h2>${p.name}’s turn</h2><p>Pass the device to ${p.name}. Tiles stay hidden until you’re ready.</p><button class="play" id="ready">Show my tiles</button>`, () => { $('ready').onclick = () => { hideModal(); render(); }; }, true);
+}
+function aiTurn() {
+  const p = curP(), rack = p.rack.map(t => t.ch);
+  const ms = save.level === 1 ? 900 : save.level === 2 ? 1600 : 2600;
+  const mv = aiChoose(findMoves(S.board, rack, ms));
+  if (mv) {
+    for (const pl of mv.placed) { const k = p.rack.findIndex(t => t.ch === (pl.blank ? '?' : pl.l)); pl.id = p.rack[k].id; p.rack.splice(k, 1); }
+    commit(mv.placed.map(x => ({ i: x.i, l: x.l, blank: x.blank })), analyze(S.board, mv.placed.map(x => ({ i: x.i, l: x.l, blank: x.blank }))));
+  } else if (S.bag.length >= 7) {
+    const order = p.rack.map(t => t.ch).sort((a, b) => VAL[b] - VAL[a]).slice(0, 3);
+    for (const ch of order) { const k = p.rack.findIndex(t => t.ch === ch); S.bag.push(p.rack[k].ch); p.rack.splice(k, 1); }
+    shuffleArr(S.bag); draw(p); logLine(`<b>${p.name}</b> <span>swapped ${order.length} tiles</span>`); S.scoreless++; nextTurn();
+  } else { logLine(`<b>${p.name}</b> <span>passed</span>`); S.scoreless++; nextTurn(); }
+}
+function commit(placed, a) {
+  const p = curP();
+  for (const t of placed) S.board[t.i] = { l: t.l, blank: !!t.blank };
+  p.score += a.total; S.last = placed.map(t => t.i);
+  const main = a.words.slice().sort((x, y) => y.word.length - x.word.length)[0];
+  logLine(`<b>${p.name}</b> played <b>${main.word}</b>${a.words.length > 1 ? ` <span>+${a.words.length - 1} more</span>` : ''} for <b>${a.total}</b>${a.bonus ? ' <span>(full rack bonus!)</span>' : ''}`);
+  if (!p.ai && a.total > save.record.best) { save.record.best = a.total; save.record.bestWord = main.word; }
+  sound('play');
+  S.scoreless = 0; draw(p);
+  if (!p.rack.length && !S.bag.length) return endGame(S.turn);
+  nextTurn();
+}
+function nextTurn() {
+  if (S.scoreless >= 6) return endGame(-1);
+  S.turn = 1 - S.turn; pending = []; selTile = null; save.game = S; persist(); startTurn();
+}
+function endGame(outBy) {
+  S.over = true;
+  const rem = S.players.map(p => p.rack.reduce((a, t) => a + VAL[t.ch], 0));
+  S.players.forEach((p, i) => { p.score -= rem[i]; });
+  if (outBy >= 0) S.players[outBy].score += rem[1 - outBy];
+  const [a, b] = S.players, win = a.score === b.score ? -1 : a.score > b.score ? 0 : 1;
+  if (save.mode === '1') { const r = save.record.ai[save.level]; if (win === 0) r[0]++; else if (win === 1) r[1]++; }
+  else { if (win === -1) save.record.h2h[2]++; else save.record.h2h[win]++; }
+  save.game = S; persist(); render(); sound('win');
+  showModal(`<h2>${win === -1 ? 'It’s a tie!' : S.players[win].name + ' wins!'}</h2><p>${a.name} ${a.score} · ${b.score} ${b.name}<br>${outBy >= 0 ? S.players[outBy].name + ' used every tile.' : 'Six turns in a row with no score.'}</p><button class="play" id="again">Play again</button> <button id="look">Look at board</button>`, () => { $('again').onclick = () => { hideModal(); newGame(); }; $('look').onclick = hideModal; });
+}
+function logLine(html) { S.log.push(html); }
+
+/* ---------------------------------------------------------- human actions */
+function humanTurn() { return S && !S.over && !curP().ai; }
+function placedForAnalysis() { return pending.map(p => ({ i: p.i, l: p.l, blank: p.ch === '?' })); }
+function placeTile(id, i) {
+  if (!humanTurn() || S.board[i] || pending.some(p => p.i === i)) return;
+  const t = curP().rack.find(x => x.id === id); if (!t || pending.some(p => p.id === id)) return;
+  if (t.ch === '?') { chooseBlank(l => { pending.push({ i, id, ch: '?', l }); selTile = null; render(); }); return; }
+  pending.push({ i, id, ch: t.ch, l: t.ch }); selTile = null; sound('tap'); render();
+}
+function chooseBlank(cb) {
+  showModal(`<h2>Blank tile</h2><p>Which letter should it be?</p><div class="letters">${[...ALPHA].map(l => `<button data-l="${l}">${l}</button>`).join('')}</div><button id="cx">Cancel</button>`, () => {
+    $('modal').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { hideModal(); cb(b.dataset.l); });
+    $('cx').onclick = hideModal;
+  });
+}
+function recall() { pending = []; selTile = null; render(); }
+$('recall').onclick = recall;
+$('shuffle').onclick = () => { if (!humanTurn()) return; shuffleArr(curP().rack); render(); };
+$('play').onclick = () => {
+  if (!humanTurn() || !pending.length) return;
+  const a = analyze(S.board, placedForAnalysis()); if (!a.ok) { setStatus(a.err); return; }
+  const p = curP(); const ids = new Set(pending.map(x => x.id)); p.rack = p.rack.filter(t => !ids.has(t.id));
+  const placed = placedForAnalysis(); pending = [];
+  commit(placed, a);
+};
+$('pass').onclick = () => {
+  if (!humanTurn()) return;
+  showModal(`<h2>Pass this turn?</h2><p>Six scoreless turns in a row ends the game.</p><button class="play" id="yes">Pass</button> <button id="no">Keep playing</button>`, () => {
+    $('yes').onclick = () => { hideModal(); recall(); logLine(`<b>${curP().name}</b> <span>passed</span>`); S.scoreless++; nextTurn(); };
+    $('no').onclick = hideModal;
+  });
+};
+$('swap').onclick = () => {
+  if (!humanTurn()) return;
+  if (S.bag.length < 7) { setStatus('Swapping needs at least 7 tiles in the bag'); return; }
+  recall();
+  const p = curP(), pick = new Set();
+  showModal(`<h2>Swap tiles</h2><p>Tap the tiles to trade in. You’ll skip your turn.</p><div class="swaprack">${p.rack.map(t => `<div class="rt" data-id="${t.id}">${t.ch === '?' ? '' : t.ch}<i>${VAL[t.ch] || ''}</i></div>`).join('')}</div><button class="play" id="doswap" disabled>Swap</button> <button id="cx">Cancel</button>`, () => {
+    $('modal').querySelectorAll('.rt').forEach(el => el.onclick = () => { const id = +el.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id); el.classList.toggle('pick'); $('doswap').disabled = !pick.size; });
+    $('cx').onclick = hideModal;
+    $('doswap').onclick = () => {
+      hideModal();
+      const out = p.rack.filter(t => pick.has(t.id)); p.rack = p.rack.filter(t => !pick.has(t.id));
+      draw(p); for (const t of out) S.bag.push(t.ch); shuffleArr(S.bag);
+      logLine(`<b>${p.name}</b> <span>swapped ${out.length} tile${out.length > 1 ? 's' : ''}</span>`); S.scoreless++; nextTurn();
+    };
+  });
+};
+$('zoom').onclick = () => { save.zoom = !save.zoom; persist(); render(); };
+$('new').onclick = () => { if (!S || S.over || !S.log.length) return newGame(); showModal(`<h2>Start a new game?</h2><p>This game will be lost.</p><button class="play" id="yes">New game</button> <button id="no">Keep playing</button>`, () => { $('yes').onclick = () => { hideModal(); newGame(); }; $('no').onclick = hideModal; }); };
+$('mode').onchange = e => { save.mode = e.target.value; persist(); newGame(); };
+$('level').onchange = e => { save.level = +e.target.value; persist(); if (S.players[1].ai) S.players[1].name = ['', 'Easy', 'Medium', 'Hard'][save.level] + ' computer'; render(); };
+$('me').onchange = e => { save.me = +e.target.value; persist(); if (save.mode === '1') S.players[0].name = save.names[save.me]; render(); };
+
+/* drag & tap */
+let drag = null;
+function cellFromPoint(x, y) { const el = document.elementFromPoint(x, y); const c = el && el.closest && el.closest('.c'); return c ? +c.dataset.i : -1; }
+$('rack').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.rt'); if (!el || el.classList.contains('used') || el.classList.contains('empty') || !humanTurn()) return;
+  drag = { id: +el.dataset.id, x: e.clientX, y: e.clientY, moved: false, ghost: null, el };
+  el.setPointerCapture(e.pointerId);
+});
+$('rack').addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+  if (!drag.moved) { drag.moved = true; drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost'; const t = curP().rack.find(x => x.id === drag.id); drag.ghost.textContent = t.ch === '?' ? '' : t.ch; document.body.append(drag.ghost); drag.el.style.opacity = '.3'; }
+  drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+  document.querySelectorAll('.c.drop').forEach(c => c.classList.remove('drop'));
+  const i = cellFromPoint(e.clientX, e.clientY - 30); if (i >= 0) $('board').children[i].classList.add('drop');
+});
+function endRackDrag(e) {
+  if (!drag) return; const d = drag; drag = null;
+  document.querySelectorAll('.c.drop').forEach(c => c.classList.remove('drop'));
+  if (d.ghost) d.ghost.remove(); d.el.style.opacity = '';
+  if (d.moved) {
+    const i = cellFromPoint(e.clientX, e.clientY - 30);
+    if (i >= 0) placeTile(d.id, i);
+    else { // dropped back on the rack: reorder
+      const over = document.elementFromPoint(e.clientX, e.clientY), tgt = over && over.closest && over.closest('.rt');
+      if (tgt && tgt.dataset.id) { const r = curP().rack, a = r.findIndex(t => t.id === d.id), b = r.findIndex(t => t.id === +tgt.dataset.id); if (a >= 0 && b >= 0) { const [x] = r.splice(a, 1); r.splice(b, 0, x); } }
+      render();
+    }
+  } else { selTile = selTile === d.id ? null : d.id; render(); }
+}
+$('rack').addEventListener('pointerup', endRackDrag);
+$('rack').addEventListener('pointercancel', endRackDrag);
+$('board').addEventListener('click', e => {
+  const c = e.target.closest('.c'); if (!c || !humanTurn()) return;
+  const i = +c.dataset.i, pk = pending.findIndex(p => p.i === i);
+  if (pk >= 0) { pending.splice(pk, 1); render(); return; }
+  if (selTile != null) placeTile(selTile, i);
+});
+
+/* ---------------------------------------------------------- rendering */
+function setStatus(t) { $('status').textContent = t; }
+function render() {
+  if (!S) return;
+  const hidden = save.mode === '2' && $('ov').classList.contains('show') && $('ready');
+  const a = pending.length ? analyze(S.board, placedForAnalysis()) : null;
+  const badCells = new Set(a && a.bad ? a.bad.flatMap(b => b.cells) : []);
+  // board
+  const board = $('board'); board.innerHTML = '';
+  $('bw').classList.toggle('zoom', !!save.zoom);
+  for (let i = 0; i < 225; i++) {
+    const c = document.createElement('div'); c.className = 'c'; c.dataset.i = i;
+    const pm = PREM[i]; if (pm) { c.classList.add(pm); c.textContent = { tw: '3W', dw: '2W', tl: '3L', dl: '2L' }[pm]; }
+    if (i === CENTER && !S.board[i]) { c.classList.add('star'); c.textContent = ''; }
+    const t = S.board[i], pd = pending.find(p => p.i === i);
+    if (t || pd) {
+      const el = document.createElement('div'); const l = t ? t.l : pd.l, blank = t ? t.blank : pd.ch === '?';
+      el.className = 't' + (blank ? ' blank' : '') + (pd ? ' new' : '') + (badCells.has(i) ? ' bad' : '') + (!pd && S.last.includes(i) ? ' last' : '');
+      el.innerHTML = `${l}<i>${blank ? '' : VAL[l]}</i>`; c.append(el);
+    }
+    board.append(c);
+  }
+  // rack (hidden between pass-and-play turns)
+  const rack = $('rack'); rack.innerHTML = '';
+  const showP = save.mode === '1' ? S.players[0] : curP();
+  const usedIds = new Set(pending.map(p => p.id));
+  for (let k = 0; k < 7; k++) {
+    const t = showP.rack[k], el = document.createElement('div');
+    if (!t || hidden) { el.className = 'rt empty'; }
+    else { el.className = 'rt' + (usedIds.has(t.id) ? ' used' : '') + (selTile === t.id ? ' sel' : ''); el.dataset.id = t.id; el.innerHTML = `${t.ch === '?' ? '' : t.ch}<i>${t.ch === '?' ? '' : VAL[t.ch]}</i>`; }
+    rack.append(el);
+  }
+  // scores
+  $('scores').innerHTML = S.players.map((p, i) => `<div class="pl p${i} ${!S.over && S.turn === i ? 'turn' : ''}"><span class="nm">${p.name}</span><span class="sc">${p.score}</span></div>`).join('');
+  $('bag').textContent = `${S.bag.length} tiles in the bag`;
+  $('log').innerHTML = S.log.slice().reverse().map(l => `<div>${l}</div>`).join('') || '<span>No moves yet.</span>';
+  // play button & status
+  const my = humanTurn();
+  $('play').disabled = !(my && a && a.ok);
+  $('play').textContent = a ? (a.ok ? `Play · ${a.total}` : 'Play') : 'Play';
+  for (const id of ['shuffle', 'recall', 'swap', 'pass']) $(id).disabled = !my;
+  if (S.over) setStatus('Game over');
+  else if (!my) setStatus('The computer is thinking…');
+  else if (a) setStatus(a.ok ? a.words.map(w => `${w.word} ${w.score}`).join(' · ') + (a.bonus ? ` · full rack +${a.bonus}` : '') : a.err);
+  else setStatus(S.board.every(c => !c) ? `${curP().name}: drag or tap tiles onto the board — the first word covers the ★` : `${curP().name}’s turn`);
+  // settings & record
+  $('mode').value = save.mode; $('level').value = save.level; $('me').value = save.me;
+  $('me').options[0].text = save.names[0]; $('me').options[1].text = save.names[1];
+  $('lvlrow').style.display = $('whorow').style.display = save.mode === '1' ? '' : 'none';
+  const r = save.record;
+  $('record').innerHTML = `Vs computer — Easy ${r.ai[1][0]}–${r.ai[1][1]}, Medium ${r.ai[2][0]}–${r.ai[2][1]}, Hard ${r.ai[3][0]}–${r.ai[3][1]}<br>${save.names[0]} vs ${save.names[1]}: ${r.h2h[0]}–${r.h2h[1]}${r.h2h[2] ? ` (${r.h2h[2]} ties)` : ''}${r.best ? `<br>Best move: ${r.bestWord} for ${r.best}` : ''}`;
+}
+function showModal(html, wire, sticky) { $('modal').innerHTML = html; $('ov').classList.add('show'); $('ov').dataset.sticky = sticky ? '1' : ''; if (wire) wire(); render(); }
+function hideModal() { $('ov').classList.remove('show'); render(); }
+$('ov').addEventListener('click', e => { if (e.target === $('ov') && !$('ov').dataset.sticky) hideModal(); });
+
+/* ---------------------------------------------------------- sound */
+let AC = null;
+function sound(kind) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(kind === 'win' ? 660 : kind === 'play' ? 520 : 300, t); o.frequency.exponentialRampToValueAtTime(kind === 'win' ? 990 : kind === 'play' ? 780 : 260, t + .1);
+    g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + (kind === 'win' ? .4 : .12));
+    o.connect(g).connect(AC.destination); o.start(t); o.stop(t + .45);
+  } catch (e) {}
+}
+
+/* ---------------------------------------------------------- start */
+if (!WORDS.length) setStatus('Word list failed to load.');
+if (save.game && save.game.players) { S = save.game; uid = 1 + Math.max(0, ...S.players.flatMap(p => p.rack.map(t => t.id))); render(); if (S.over) render(); else startTurn(); }
+else newGame();
+window.__ws = { get S() { return S; }, analyze, findMoves, isWord, isPrefix, placeTile, get pending() { return pending; }, PREM, save: () => save };
+</script>
+</body>
+</html>

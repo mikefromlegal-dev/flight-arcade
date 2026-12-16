@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flight Arcade</title>
 <style>
-  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#8a94a8;--line:#2a3550}
+  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif}
   .wrap{max-width:640px;margin:0 auto;padding:32px 16px;display:flex;flex-direction:column;gap:14px}
@@ -24,11 +24,13 @@
 <meta name="apple-mobile-web-app-title" content="Arcade">
 <meta name="theme-color" content="#0f1420">
 <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<link rel="stylesheet" href="accessibility.css">
 </head>
 <body>
 <div class="wrap">
   <h1>✈︎ Flight Arcade</h1>
-  <p>Fourteen games for one or two players. No Wi-Fi needed, and progress saves on this device.</p>
+  <p>Fifteen games for one or two players. No Wi-Fi needed, and progress saves on this device.</p>
+  <a class="g" href="cloud-orchard.html"><span class="tag">1–2 players</span><b>Cloud Orchard</b><span>Plot a route through a floating orchard. Alternate fruit varieties for bonus points, solo or head to head.</span></a>
   <a class="g" href="chess.html"><span class="tag">1–2 players</span><b>Chess</b><span>A wooden board with tap or drag moves, hints and undo. Play each other or a computer with six levels.</span></a>
   <a class="g" href="wordsmith.html"><span class="tag">1–2 players</span><b>Wordsmith</b><span>Build crossword-style words from your 7 tiles for big scores. Pass-and-play or take on the computer.</span></a>
   <a class="g" href="last-gate.html"><span class="tag">1–2 players</span><b>Last Gate</b><span>A couch-co-op arena showdown: dodge rival pilots, grab cover, and stay inside the shrinking safe zone.</span></a>

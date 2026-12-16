@@ -1,0 +1,14 @@
+:focus-visible {
+  outline: 3px solid #5cc8ff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #111827;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  a.g:hover, a.g:active { transform: none; }
+}

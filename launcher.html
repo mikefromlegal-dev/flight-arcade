@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Baggage Blitz</title>
 <style>
-  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#8a94a8;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
+  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   .wrap{max-width:960px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -48,6 +48,7 @@
 <meta name="apple-mobile-web-app-title" content="Arcade">
 <meta name="theme-color" content="#0f1420">
 <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<link rel="stylesheet" href="accessibility.css">
 </head>
 <body>
 <div class="wrap">
@@ -57,7 +58,7 @@
     <div class="card p2" data-p="1"><b id="pn1">Rachel</b><div class="k" id="pk1"></div></div>
   </div>
   <div style="display:flex;justify-content:center"><select id="mode" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
-  <canvas id="cv" width="1000" height="500"></canvas>
+  <canvas tabindex="0" id="cv" width="1000" height="500"></canvas>
   <div class="levels" id="levels"></div>
   <div class="help">Drag back from the launcher and let go to fling a bag. Knock out every gremlin hiding in the crate towers.<br>
   Wood crates break easily, steel ones don't. Leftover bags earn bonus points. Stars and unlocked levels save per player · R restarts.</div>
@@ -356,7 +357,9 @@
     c.onclick = () => { save.active = +c.dataset.p; persist(); loadLevel(Math.min(P().unlocked, LV.length) - 1); };
     c.ondblclick = () => { const n = prompt('Name?', P().name); if (n && n.trim()){ P().name = n.trim().slice(0,14); persist(); ui(); } };
   });
-  addEventListener('keydown', e => { if (e.code === 'KeyR') loadLevel(levelIdx); });
+  addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea,button,a,[contenteditable]')) return;
+    if (e.code === 'KeyR') loadLevel(levelIdx); });
   document.getElementById('mode').value = save.mode;
   document.getElementById('mode').onchange = e => { save.mode = e.target.value; save.active = 0; save.players.forEach(p => delete p.cur); persist(); loadLevel(Math.min(P().unlocked, LV.length) - 1); };
 

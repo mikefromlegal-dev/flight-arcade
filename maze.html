@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Maze Race</title>
 <style>
-  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#8a94a8;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
+  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   .wrap{max-width:640px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -51,6 +51,7 @@
 <meta name="apple-mobile-web-app-title" content="Arcade">
 <meta name="theme-color" content="#0f1420">
 <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<link rel="stylesheet" href="accessibility.css">
 </head>
 <body>
 <div class="wrap">
@@ -60,10 +61,10 @@
     <div class="card p2"><b id="n2">Rachel</b><div class="n" id="w2">0</div><div class="k" id="k2">mazes won</div></div>
   </div>
   <div class="status" id="status"></div>
-  <canvas id="cv" width="600" height="600"></canvas>
+  <canvas tabindex="0" id="cv" width="600" height="600"></canvas>
   <div class="pads">
-    <div class="pad" data-p="1"><span></span><button data-d="0,-1">▲</button><span></span><button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button></div>
-    <div class="pad" data-p="2"><span></span><button data-d="0,-1">▲</button><span></span><button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button></div>
+    <div class="pad" data-p="1" role="group" aria-label="Orange player controls"><span></span><button data-d="0,-1" aria-label="Up">▲</button><span></span><button data-d="-1,0" aria-label="Left">◀</button><button data-d="0,1" aria-label="Down">▼</button><button data-d="1,0" aria-label="Right">▶</button></div>
+    <div class="pad" data-p="2" role="group" aria-label="Blue player controls"><span></span><button data-d="0,-1" aria-label="Up">▲</button><span></span><button data-d="-1,0" aria-label="Left">◀</button><button data-d="0,1" aria-label="Down">▼</button><button data-d="1,0" aria-label="Right">▶</button></div>
   </div>
   <div class="controls">
     <select id="mode"><option value="2">2 players race</option><option value="1">1 player (beat your time)</option></select>
@@ -189,12 +190,13 @@
   const K = {KeyW:[0,0,-1],KeyA:[0,-1,0],KeyS:[0,0,1],KeyD:[0,1,0],
              ArrowUp:[1,0,-1],ArrowLeft:[1,-1,0],ArrowDown:[1,0,1],ArrowRight:[1,1,0]};
   addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea,button,a,[contenteditable]')) return;
     const k = K[e.code]; if (!k) return; e.preventDefault();
     let who = k[0]; if (save.mode === '1') who = 0; // solo: either key set works
     move(who, k[1], k[2]);
   });
   document.querySelectorAll('.pad').forEach(pad => pad.querySelectorAll('button').forEach(b => {
-    b.addEventListener('pointerdown', e => { e.preventDefault(); const [dx,dy] = b.dataset.d.split(',').map(Number); move(+pad.dataset.p - 1, dx, dy); });
+    b.addEventListener('click', () => { const [dx,dy] = b.dataset.d.split(',').map(Number); move(+pad.dataset.p - 1, dx, dy); });
   }));
   // swipe on the board moves orange (handy solo on a phone)
   let sx = null, sy = null;

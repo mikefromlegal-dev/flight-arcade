@@ -12,6 +12,7 @@
 <script>addEventListener("DOMContentLoaded",()=>{const b=document.getElementById("back");if(b)b.addEventListener("click",()=>{location.href="../index.html"},{capture:true})});</script>
 <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('../sw.js', {scope: '../'}).catch(() => {});</script>
 <style>.arcade-back{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:50;background:#193b3b;color:#faf6ec;text-decoration:none;font:600 13px system-ui,sans-serif;padding:8px 12px;border-radius:999px;opacity:.85}body:has(#play:not([hidden])) .arcade-back{display:none}</style>
+<link rel="stylesheet" href="../accessibility.css">
 </head>
 <body>
 <header><a class="brand" href="#home"><span>✦</span> WILDWARD <small>GAMES</small></a><span class="header-note">little worlds, big adventures</span></header>
@@ -54,7 +55,7 @@
       <button id="menu-btn" class="pill">☰ Menu</button>
     </div>
     <div class="stage" id="stage">
-      <canvas id="game" width="720" height="432" aria-label="Game world"></canvas>
+      <canvas tabindex="0" id="game" width="720" height="432" aria-label="Game world"></canvas>
       <div id="hud" class="hud"></div>
       <div id="area" class="area" hidden></div>
       <div id="toast" class="toast" hidden></div>

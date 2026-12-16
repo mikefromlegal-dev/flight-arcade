@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Gantry Climb</title>
 <style>
-  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#8a94a8;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
+  :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   .wrap{max-width:600px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -49,6 +49,7 @@
 <meta name="apple-mobile-web-app-title" content="Arcade">
 <meta name="theme-color" content="#0f1420">
 <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<link rel="stylesheet" href="accessibility.css">
 </head>
 <body>
 <div class="wrap">
@@ -57,7 +58,7 @@
     <div class="card p1"><b id="n1">Michael</b><div class="k" id="k1"></div></div>
     <div class="card p2"><b id="n2">Rachel</b><div class="k" id="k2"></div></div>
   </div>
-  <canvas id="cv" width="600" height="680"></canvas>
+  <canvas tabindex="0" id="cv" width="600" height="680"></canvas>
   <div class="touch">
     <div class="dpad"><span></span><button data-k="up">▲</button><span></span><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div>
     <button id="tj">JUMP</button>
@@ -136,6 +137,7 @@
   }
   const jumpQ = [0, 0];
   addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea,button,a,[contenteditable]')) return;
     if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     keys[e.code] = true;
     if (!e.repeat){

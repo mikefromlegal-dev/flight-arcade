@@ -371,7 +371,7 @@ function dlgAdvance() {
 }
 function dlgTick(dt) {
   const c = DLG.cur; if (!c || DLG.shown >= c.text.length) return;
-  const before = Math.floor(DLG.shown); DLG.shown = Math.min(c.text.length, DLG.shown + dt * 55);
+  const before = Math.floor(DLG.shown); DLG.shown = Math.min(c.text.length, reducedMotion.matches ? c.text.length : DLG.shown + dt * 55);
   if (Math.floor(DLG.shown) !== before) { $('dlg-text').textContent = c.text.slice(0, Math.floor(DLG.shown)); if (before % 3 === 0) SFX.blip(); }
   if (DLG.shown >= c.text.length) revealChoices();
 }
@@ -1453,9 +1453,11 @@ function loadMap(id, x, y, dir) {
 /* ---------------------------------------------------------------- input */
 const keyDir = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 const held = [];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 addEventListener('keydown', e => {
   if (!G.mode || $('confirm').open) return;
   if ($('sheet').open) { if (e.code === 'Escape' || e.code === 'KeyM') { $('sheet').close(); e.preventDefault(); } return; }
+  if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea,button,a,[contenteditable]')) return;
   const d = keyDir[e.code];
   if (DLG.active && DLG.cur && DLG.cur.choices && d && DLG.shown >= DLG.cur.text.length) {
     e.preventDefault(); const n = DLG.cur.choices.length; DLG.sel = (DLG.sel + (d === 'up' || d === 'left' ? n - 1 : 1)) % n;
@@ -1756,8 +1758,10 @@ function drawBattle() {
     const c = $(id); if (!c) continue; const x = c.getContext('2d');
     x.clearRect(0, 0, 200, 150);
     x.fillStyle = 'rgba(60,110,60,.25)'; x.beginPath(); x.ellipse(100, 128, 76, 16, 0, 0, 7); x.fill();
-    const sh = B.shake[side]; if (sh > 0) B.shake[side] = Math.max(0, sh - 1 / 60);
-    if (side === 'foe' && B.orb) { x.fillStyle = '#f2c94c'; x.beginPath(); x.arc(100 + Math.sin(B.t * 20) * 8, 100, 22, 0, 7); x.fill(); x.fillStyle = '#fff'; x.fillRect(80 + Math.sin(B.t * 20) * 8, 97, 40, 6); continue; }
+    B.shake[side] = Math.max(0, B.shake[side] - 1 / 60);
+    const sh = reducedMotion.matches ? 0 : B.shake[side];
+    const orbOffset = reducedMotion.matches ? 0 : Math.sin(B.t * 20) * 8;
+    if (side === 'foe' && B.orb) { x.fillStyle = '#f2c94c'; x.beginPath(); x.arc(100 + orbOffset, 100, 22, 0, 7); x.fill(); x.fillStyle = '#fff'; x.fillRect(80 + orbOffset, 97, 40, 6); continue; }
     if (pal.hp <= 0 && side === 'foe') x.globalAlpha = .35;
     paintPal(x, pal.sp, 100 + (sh ? Math.sin(B.t * 60) * 6 : 0), 82, 2.6, B.t, { flip: side === 'me', flash: sh > .3 ? .6 : 0, phase: side === 'me' ? 1 : 0 });
     x.globalAlpha = 1;

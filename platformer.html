@@ -56,8 +56,8 @@
 <div class="wrap">
   <div class="top"><a href="index.html">‹ Arcade</a><h1>Jetpack Jo</h1><span style="width:50px"></span></div>
   <div class="players">
-    <div class="card p1 sel" data-p="0"><b id="pn0">Michael</b><div class="k" id="pk0"></div></div>
-    <div class="card p2" data-p="1"><b id="pn1">Rachel</b><div class="k" id="pk1"></div></div>
+    <div class="card p1 sel" data-p="0"><b id="pn0">Player 1</b><div class="k" id="pk0"></div></div>
+    <div class="card p2" data-p="1"><b id="pn1">Player 2</b><div class="k" id="pk1"></div></div>
   </div>
   <div style="display:flex;justify-content:center"><select id="mode" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
   <canvas tabindex="0" id="cv" width="800" height="448"></canvas>
@@ -74,7 +74,7 @@
   const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
   const T = 32, ROWS = 14, VW = 800;
   const KEY = 'jetpackjo-save-v1';
-  let save = {active:0, players:[{name:'Michael',level:1,max:1,tokens:0,falls:0},{name:'Rachel',level:1,max:1,tokens:0,falls:0}]};
+  let save = {active:0, players:[{name:'Player 1',level:1,max:1,tokens:0,falls:0},{name:'Player 2',level:1,max:1,tokens:0,falls:0}]};
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.players) save = s; } catch(e){}
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
   const P = () => save.players[save.active];

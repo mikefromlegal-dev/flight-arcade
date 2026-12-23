@@ -15,6 +15,7 @@ for page in pages:
         assert not url.startswith('http'), f'{page} needs the network: {url}'
         path = os.path.normpath(os.path.join(os.path.dirname(page), url))
         assert path in files, f'{page} uses {path}, which sw.js does not cache'
+    assert not re.search('michael|rachel', html, re.I), f'{page} shows a private name'
     # Games that ignore keys on a focused button must also release focus after a press.
     if "input,select,textarea,button,a" in html:
         assert 'controls.js' in html, f'{page} must load controls.js'

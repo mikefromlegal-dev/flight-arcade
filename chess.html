@@ -106,7 +106,7 @@
           <option value="1">Level 1 · Beginner</option><option value="2">Level 2 · Casual</option><option value="3">Level 3 · Club</option>
           <option value="4">Level 4 · Strong</option><option value="5">Level 5 · Expert</option><option value="6">Level 6 · Master</option></select></label>
         <label id="colrow">You play <select id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
-        <label id="who">Player <select id="me"><option value="0">Michael</option><option value="1">Rachel</option></select></label>
+        <label id="who">Player <select id="me"><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
         <label id="fliprow"><span>Turn board each move</span><input type="checkbox" id="autoflip"></label>
       </div>
       <div class="card"><h3>Moves</h3><div class="moves" id="moves"></div></div>
@@ -290,7 +290,7 @@ function pieceSVG(p) {
 const E = makeEngine();
 const $ = id => document.getElementById(id);
 const KEY = 'chess-save-v1';
-let save = { names: ['Michael', 'Rachel'], me: 0, mode: '1', level: 2, color: 'w', autoflip: false, stats: { ai: {}, h2h: [0, 0, 0] }, game: null };
+let save = { names: ['Player 1', 'Player 2'], me: 0, mode: '1', level: 2, color: 'w', autoflip: false, stats: { ai: {}, h2h: [0, 0, 0] }, game: null };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 

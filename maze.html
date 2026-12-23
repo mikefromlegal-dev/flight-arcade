@@ -58,8 +58,8 @@
 <div class="wrap">
   <div class="top"><a href="index.html">‹ Arcade</a><h1>Maze Race</h1><span style="width:50px"></span></div>
   <div class="scores">
-    <div class="card p1"><b id="n1">Michael</b><div class="n" id="w1">0</div><div class="k">mazes won</div></div>
-    <div class="card p2"><b id="n2">Rachel</b><div class="n" id="w2">0</div><div class="k" id="k2">mazes won</div></div>
+    <div class="card p1"><b id="n1">Player 1</b><div class="n" id="w1">0</div><div class="k">mazes won</div></div>
+    <div class="card p2"><b id="n2">Player 2</b><div class="n" id="w2">0</div><div class="k" id="k2">mazes won</div></div>
   </div>
   <div class="status" id="status"></div>
   <canvas tabindex="0" id="cv" width="600" height="600"></canvas>
@@ -80,7 +80,7 @@
   const $ = id => document.getElementById(id);
   const cv = $('cv'), ctx = cv.getContext('2d');
   const KEY = 'mazerace-save-v1';
-  let save = {level:1, wins:[0,0], best:{}, names:['Michael','Rachel'], mode:'2'};
+  let save = {level:1, wins:[0,0], best:{}, names:['Player 1','Player 2'], mode:'2'};
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch(e){}
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
 

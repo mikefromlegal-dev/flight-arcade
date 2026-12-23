@@ -107,7 +107,7 @@
         <h3>Game</h3>
         <label>Players <select id="mode"><option value="1">1 player vs computer</option><option value="2">2 players · pass &amp; play</option></select></label>
         <label id="lvlrow">Computer <select id="level"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select></label>
-        <label id="whorow">You are <select id="me"><option value="0">Michael</option><option value="1">Rachel</option></select></label>
+        <label id="whorow">You are <select id="me"><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
         <button id="new" style="width:100%;margin-top:6px">New game</button>
       </div>
       <div class="card"><h3>Moves · <span id="bag"></span></h3><div class="log" id="log"></div></div>
@@ -144,7 +144,7 @@ const PREM = Array(225).fill('');
 
 /* ---------------------------------------------------------- save */
 const KEY = 'wordsmith-save-v1';
-let save = { names: ['Michael', 'Rachel'], me: 0, mode: '1', level: 2, record: { ai: { 1: [0, 0], 2: [0, 0], 3: [0, 0] }, h2h: [0, 0, 0], best: 0, bestWord: '' }, game: null, zoom: false };
+let save = { names: ['Player 1', 'Player 2'], me: 0, mode: '1', level: 2, record: { ai: { 1: [0, 0], 2: [0, 0], 3: [0, 0] }, h2h: [0, 0, 0], best: 0, bestWord: '' }, game: null, zoom: false };
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch (e) {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 

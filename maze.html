@@ -52,6 +52,7 @@
 <meta name="theme-color" content="#0f1420">
 <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 <link rel="stylesheet" href="accessibility.css">
+<script src="controls.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -196,7 +197,10 @@
     move(who, k[1], k[2]);
   });
   document.querySelectorAll('.pad').forEach(pad => pad.querySelectorAll('button').forEach(b => {
-    b.addEventListener('click', () => { const [dx,dy] = b.dataset.d.split(',').map(Number); move(+pad.dataset.p - 1, dx, dy); });
+    const go = () => { const [dx,dy] = b.dataset.d.split(',').map(Number); move(+pad.dataset.p - 1, dx, dy); };
+    // Press, not click: two players tap at the same time on one phone. Click with detail 0 is the keyboard.
+    b.addEventListener('pointerdown', e => { e.preventDefault(); go(); });
+    b.addEventListener('click', e => { if (e.detail === 0) go(); });
   }));
   // swipe on the board moves orange (handy solo on a phone)
   let sx = null, sy = null;

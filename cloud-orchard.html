@@ -37,7 +37,8 @@
   .legend,#stats{color:var(--muted)}
   @media (orientation:landscape) and (max-height:540px) {
     .wrap{max-width:820px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
-    .field{width:min(100%,calc(100dvh - 25px));margin:0}
+    .wrap>section:last-child{align-self:stretch}
+    .field{width:min(100%,calc(100dvh - 25px));margin:0;position:sticky;top:12px}
     td{height:clamp(19px,calc((100dvh - 70px)/7),40px)}
   }
 </style>
@@ -63,7 +64,7 @@
   </section>
   <section>
     <div class="field" id="field"><table id="board" aria-label="Orchard chart"></table></div>
-    <p class="legend">A = Apple · P = Pear · B = Berry<br>Use the buttons, or press → / D and ↓ / S when focus is outside the controls.</p>
+    <p class="legend">A = Apple · P = Pear · B = Berry · D = Dock<br>Use the buttons, or press → / D and ↓ / S.</p>
   </section>
 </main>
 <script>
@@ -119,7 +120,7 @@
     el('field').classList.toggle('second', player === 1);
     const duel = save.mode === '2';
     el('stats').textContent = 'Chart ' + level + ' · ' + save.names.slice(0, duel ? 2 : 1)
-      .map((name, i) => name + ' best ' + save.best[i] + ' (' + save.flights[i] + ' flights)').join(' · ');
+      .map((name, i) => name + ' best ' + save.best[i] + ' (' + save.flights[i] + (save.flights[i] === 1 ? ' flight)' : ' flights)')).join(' · ');
     el('east').setAttribute('aria-disabled', phase !== 'play' || col === size - 1);
     el('south').setAttribute('aria-disabled', phase !== 'play' || row === size - 1);
     el('next').hidden = phase === 'play';
@@ -180,7 +181,7 @@
   };
   addEventListener('keydown', event => {
     if (event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
-        event.target.closest?.('button,input,select,a')) return;
+        event.target.closest?.('input,select')) return;
     if (['ArrowRight','KeyD'].includes(event.code)) { event.preventDefault(); move(0,1); }
     if (['ArrowDown','KeyS'].includes(event.code)) { event.preventDefault(); move(1,0); }
   });

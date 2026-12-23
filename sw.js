@@ -1,13 +1,14 @@
 // Offline cache for Flight Arcade. When adding a game: add its file to FILES and bump VERSION.
 const VERSION = 'flight-arcade-v7';
 const FILES = [
-  './', 'cloud-orchard.html', 'accessibility.css', 'index.html', 'dots.html', 'runner.html', 'platformer.html', 'launcher.html', 'climber.html', 'maze.html', 'know-us.html', 'last-gate.html', 'brick-burst.html', 'sky-puck.html', 'chess.html', 'wordsmith.html', 'words.js',
+  './', 'cloud-orchard.html', 'accessibility.css', 'controls.js', 'index.html', 'dots.html', 'runner.html', 'platformer.html', 'launcher.html', 'climber.html', 'maze.html', 'know-us.html', 'last-gate.html', 'brick-burst.html', 'sky-puck.html', 'chess.html', 'wordsmith.html', 'words.js',
   'wildward/index.html', 'wildward/app.js', 'wildward/style.css', 'wildward/manifest.webmanifest',
   'manifest.webmanifest', 'icon-512.png', 'apple-touch-icon.png',
 ];
 
+// 'reload' skips the browser's 10-minute HTTP cache, so an update never stores old files under the new VERSION.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

@@ -25,3 +25,7 @@ CASES['accessible: resume interrupted audio on the next sound'] = { run() {
   sound('move');
   eq([made, resumed], [1, 2], 'reuse and resume');
 } };
+
+CASES['large text mode menu fits its container'] = { run() {
+  ok(HTML.includes('select{min-width:0;max-width:100%}'), 'bound menu width to available space');
+} };

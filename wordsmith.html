@@ -90,6 +90,17 @@
     .main > .sr{grid-row:1}
     .side .rackcard{order:-1}
   }
+  select{min-width:0;max-width:100%}
+  .main,.side,.card,.frame,.layout,.main > *{min-width:0}
+  .card label{flex-wrap:wrap}
+  .card select{overflow:hidden;text-overflow:ellipsis}
+  .card,.top,button{overflow-wrap:anywhere}
+  .top{flex-wrap:wrap}
+  button{max-width:100%}
+  .rt,.pl,.nm{min-width:0}
+  .legend{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .main,.status,.actions,.rackrow,.side{overflow-wrap:anywhere}
+  .actions{max-width:100%}
 </style>
 <link rel="stylesheet" href="accessibility.css">
 </head>

@@ -44,3 +44,7 @@ CASES['game keys never scroll the page while a bag is flying'] = { run() {
   key('Space'); key('Space', true); key('Space'); key('ArrowUp'); key('ArrowDown');
   eq(missed, [], 'scrolls page');
 } };
+
+CASES['large text mode menu fits its container'] = { run() {
+  ok(HTML.includes('select{min-width:0;max-width:100%}'), 'bound menu width to available space');
+} };

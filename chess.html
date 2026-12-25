@@ -84,6 +84,19 @@
   .rename{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .rename button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:5px;cursor:pointer;overflow-wrap:anywhere}
   .card{min-width:0;overflow-wrap:anywhere}
+  select{min-width:0;max-width:100%}
+  .main,.side,.card,.frame,.layout,.main > *{min-width:0}
+  .card label{flex-wrap:wrap}
+  .card select{overflow:hidden;text-overflow:ellipsis}
+  .card,.top,button{overflow-wrap:anywhere}
+  .top{flex-wrap:wrap}
+  button{max-width:100%}
+  .boardcol{min-width:0;overflow-wrap:anywhere}
+  .frame{--bs:min(calc(100vw - 32px),620px)}
+  @media (orientation:landscape) and (max-height:540px){
+    .layout{grid-template-columns:min(calc(100dvh - 104px),52vw) minmax(0,1fr)}
+    .frame{--bs:min(calc(100dvh - 104px),52vw)}
+  }
 </style>
 <link rel="stylesheet" href="accessibility.css">
 </head>

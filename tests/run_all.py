@@ -5,7 +5,8 @@ root = pathlib.Path(__file__).resolve().parent.parent
 jsc = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 failed = []
 for test in sorted((root / 'tests').iterdir()):
-    if test.name == 'run_all.py' or test.suffix not in ('.py', '.js'):
+    # test_*.js files are run by the matching test_*.py.
+    if test.name != 'sw_test.js' and (test.suffix != '.py' or test.name == 'run_all.py'):
         continue
     command = [sys.executable, str(test)] if test.suffix == '.py' else [jsc, str(test), '--', '.']
     result = subprocess.run(['nice', '-n', '15', *command], cwd=root, capture_output=True, text=True)

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chess</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -17,7 +17,10 @@
         --light:#ead2a8;--dark:#b4824f;--frame:#4a2f1d}
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-  .wrap{max-width:980px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 16px 20px;display:flex;flex-direction:column;gap:10px}
+  .wrap{max-width:980px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  html{touch-action:manipulation}
+  .top a{display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding-right:12px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .top h1{font-size:20px;margin:0}
   a{color:var(--muted);text-decoration:none;font-size:14px}
@@ -49,7 +52,9 @@
   .pc svg{width:100%;height:100%;display:block}
   .drag{position:fixed;z-index:50;pointer-events:none;width:calc(var(--bs) / 8 * 1.15);height:calc(var(--bs) / 8 * 1.15);transform:translate(-50%,-60%);filter:drop-shadow(0 10px 8px #0008)}
   .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;max-width:var(--bs)}
-  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;min-height:44px;cursor:pointer}
+  select{font-size:16px}
+  input[type=checkbox]{width:24px;height:24px}
   button:active{transform:scale(.97)}
   button.primary{background:#2f6f5e;border-color:#3d8a75}
   .side{display:flex;flex-direction:column;gap:10px}
@@ -86,11 +91,12 @@
     <div class="boardcol">
       <div class="player" id="ptop"><span class="dot"></span><span class="name"></span><span class="think">thinking…</span><span class="caps"></span></div>
       <div class="frame" id="frame">
-        <div class="board" id="board"></div>
-        <div class="overlay" id="ov"><div class="modal" id="modal"></div></div>
+        <div class="board" id="board" role="group" aria-label="Chess board"></div>
+        <div class="overlay" id="ov"><div class="modal" id="modal" role="dialog" aria-modal="true" tabindex="-1"></div></div>
       </div>
       <div class="player" id="pbot"><span class="dot"></span><span class="name"></span><span class="think">thinking…</span><span class="caps"></span></div>
-      <div class="status" id="status"></div>
+      <div class="status" id="status" role="status"></div>
+      <div class="sr" id="say" role="status"></div>
       <div class="controls">
         <button class="primary" id="new">New game</button>
         <button id="undo">↶ Undo</button>
@@ -291,7 +297,16 @@ const E = makeEngine();
 const $ = id => document.getElementById(id);
 const KEY = 'chess-save-v1';
 let save = { names: ['Player 1', 'Player 2'], me: 0, mode: '1', level: 2, color: 'w', autoflip: false, stats: { ai: {}, h2h: [0, 0, 0] }, game: null };
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign({}, save, s, { stats: Object.assign({}, save.stats, s.stats) }); } catch (e) {}
+// Broken parts of a damaged save get their starting value, so the page always opens.
+save.names = [0, 1].map(i => typeof (save.names || [])[i] === 'string' ? save.names[i] : 'Player ' + (i + 1));
+save.me = +save.me === 1 ? 1 : 0; save.mode = String(save.mode) === '2' ? '2' : '1';
+if (!(save.level >= 1 && save.level <= 6)) save.level = 2;
+if (!['w', 'b', 'r'].includes(save.color)) save.color = 'w';
+const three = v => [0, 1, 2].map(i => Number.isFinite((v || [])[i]) ? v[i] : 0);
+save.stats.h2h = three(save.stats.h2h); save.stats.ai = Object.fromEntries(Object.entries(save.stats.ai || {}).map(([l, v]) => [l, three(v)]));
+const goodGame = g => g && ['states', 'sans', 'moves'].every(k => Array.isArray(g[k])) && g.states.length === g.moves.length + 1 && g.states.every(s =>
+  s && Array.isArray(s.b) && s.b.length === 64 && s.b.includes('K') && s.b.includes('k') && s.b.every(p => typeof p === 'string' && 'PNBRQKpnbrqk'.includes(p)) && /^[wb]$/.test(s.t) && typeof s.c === 'string');
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
 let G; // { states:[], sans:[], moves:[], humanColor, over, result }
@@ -302,14 +317,17 @@ const cur = () => G.states[G.states.length - 1];
 const LEVELS = { 1: { depth: 1, time: 300, noise: 400 }, 2: { depth: 2, time: 500, noise: 120 }, 3: { depth: 3, time: 700, noise: 40 }, 4: { depth: 4, time: 1200, noise: 0 }, 5: { depth: 6, time: 2200, noise: 0 }, 6: { depth: 8, time: 4000, noise: 0 } };
 
 /* AI in a worker so the board never freezes */
-let worker = null;
+let worker = null, jobId = 0;
+const jobs = new Map(); // answers still to come; numbered so a hint is never taken for the computer's move
 try {
-  const src = `const E=(${makeEngine.toString()})();onmessage=e=>postMessage(E.search(e.data.st,e.data.opts));`;
+  const src = `const E=(${makeEngine.toString()})();onmessage=e=>postMessage({id:e.data.id,move:E.search(e.data.st,e.data.opts)});`;
   worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  worker.onmessage = e => { const j = jobs.get(e.data.id); jobs.delete(e.data.id); if (j) j.res(e.data.move); };
+  worker.onerror = () => { worker = null; for (const j of jobs.values()) j.res(E.search(j.st, j.opts)); jobs.clear(); };
 } catch (e) { worker = null; }
 function think(st, opts) {
   return new Promise(res => {
-    if (worker) { const w = worker; const h = e => { w.removeEventListener('message', h); res(e.data); }; w.addEventListener('message', h); w.postMessage({ st, opts }); }
+    if (worker) { const id = ++jobId; jobs.set(id, { st, opts, res }); worker.postMessage({ id, st, opts }); }
     else setTimeout(() => res(E.search(st, opts)), 30);
   });
 }
@@ -318,7 +336,7 @@ function newGame() {
   let hc = save.color; if (hc === 'r') hc = Math.random() < .5 ? 'w' : 'b';
   G = { states: [E.start()], sans: [], moves: [], humanColor: hc, over: false, result: '' };
   flipped = save.mode === '1' ? hc === 'b' : false;
-  sel = -1; hint = null; $('ov').classList.remove('show');
+  sel = -1; hint = null; thinking = false; turnId++; closeOv();
   save.game = G; persist(); render(); maybeAI();
 }
 function san(st, m, all) {
@@ -346,7 +364,7 @@ function play(m) {
   G.sans.push(san(st, mv, all)); G.moves.push({ from: mv.from, to: mv.to, promo: mv.promo || '', cap: mv.cap });
   const nx = E.make(st, mv); G.states.push(nx);
   animate = { from: mv.from, to: mv.to, castle: mv.castle, t: st.t };
-  sound(mv.cap ? 'cap' : 'move');
+  sound(mv.cap ? 'cap' : 'move'); setText($('say'), spoken(st, mv, G.sans[G.sans.length - 1]));
   sel = -1; hint = null;
   checkEnd();
   if (save.mode === '2' && save.autoflip && !G.over) flipped = nx.t === 'b';
@@ -354,14 +372,18 @@ function play(m) {
   if (!G.over) maybeAI();
   return true;
 }
-function key(st) { return st.b.join(',') + st.t + st.c + st.ep; }
+// En passant only makes a position different when it can really be played.
+function key(st) { return st.b.join(',') + st.t + st.c + (st.ep >= 0 && E.legal(st).some(m => m.ep) ? st.ep : -1); }
 function checkEnd() {
   const st = cur(), ms = E.legal(st);
   let res = '';
   if (!ms.length) res = E.inCheck(st) ? (st.t === 'w' ? 'b' : 'w') : 'stalemate';
   else if (st.h >= 100) res = 'fifty';
   else if (G.states.filter(s => key(s) === key(st)).length >= 3) res = 'repetition';
-  else { const pcs = st.b.filter(Boolean).map(E.up).sort().join(''); if (['K' + 'K', 'BKK', 'KKN'].includes(pcs.replace(/[^KNB]/g, '').length === pcs.length ? pcs : 'x')) res = 'material'; }
+  else { // bare kings, one knight, or bishops that all stand on one colour
+    const men = st.b.flatMap((p, s) => { const k = p && E.up(p); return !p || k === 'K' ? [] : [k === 'B' ? 'B' + ((s >> 3) + (s & 7)) % 2 : k]; });
+    if (men.join() === 'N' || men.every(m => m[0] === 'B' && m === men[0])) res = 'material';
+  }
   if (!res) return;
   G.over = true; G.result = res;
   recordResult(res);
@@ -371,40 +393,65 @@ function recordResult(res) {
   const s = save.stats;
   if (save.mode === '1') {
     const lv = save.level, row = s.ai[lv] = s.ai[lv] || [0, 0, 0];
-    if (res === 'w' || res === 'b') row[res === G.humanColor ? 0 : 1]++; else row[2]++;
+    if (res === 'w' || res === 'b') G.rec = res === G.humanColor ? 0 : 1; else G.rec = 2;
+    row[G.rec]++; G.recLevel = lv;
   } else {
-    if (res === 'w') s.h2h[0]++; else if (res === 'b') s.h2h[1]++; else s.h2h[2]++;
+    G.rec = res === 'w' ? 0 : res === 'b' ? 1 : 2; s.h2h[G.rec]++;
   }
   persist();
+}
+// Taking back the last move of a finished game takes its result back too, so it is not counted twice.
+function unrecord() {
+  if (!G.over || G.rec === undefined) return;
+  const row = save.mode === '1' ? save.stats.ai[G.recLevel] : save.stats.h2h;
+  if (row && row[G.rec] > 0) row[G.rec]--;
+  delete G.rec;
 }
 function nameOf(color) {
   if (save.mode === '1') return color === G.humanColor ? save.names[save.me] : `Computer · Level ${save.level}`;
   return color === 'w' ? save.names[0] : save.names[1];
 }
 function showEnd() {
+  if (!G.over) return; // undone or restarted meanwhile
   const r = G.result, win = r === 'w' || r === 'b';
   const title = win ? 'Checkmate!' : 'Draw';
   const why = win ? `${nameOf(r)} wins with ${r === 'w' ? 'White' : 'Black'}.` : { stalemate: 'Stalemate — no legal moves, but no check.', fifty: 'Fifty moves without a capture or pawn move.', repetition: 'The same position came up three times.', material: 'Not enough pieces left to checkmate.' }[r];
   $('modal').innerHTML = `<h2>${title}</h2><p style="color:var(--muted)">${why}</p><div class="controls"><button class="primary" id="again">Play again</button><button id="review">Look at board</button></div>`;
-  $('ov').classList.add('show');
-  $('again').onclick = newGame; $('review').onclick = () => $('ov').classList.remove('show');
+  openOv(title);
+  $('again').onclick = newGame; $('review').onclick = closeOv;
   sound(win ? 'win' : 'move');
 }
+let back = null;
+function openOv(label) { back = document.activeElement; $('ov').classList.add('show'); $('modal').setAttribute('aria-label', label); $('modal').focus(); }
+function closeOv() {
+  if (!$('ov').classList.contains('show')) return;
+  $('ov').classList.remove('show'); const el = back && back.isConnected ? back : $('board').querySelector(`[data-s="${cursor}"]`); if (el) el.focus({ preventScroll: true });
+}
+let turnId = 0;
 async function maybeAI() {
+  const mine = ++turnId;
   if (save.mode !== '1' || G.over) return;
   const st = cur(); if (st.t === G.humanColor) return;
   thinking = true; render();
   const t0 = Date.now(), lvl = LEVELS[save.level];
   const res = await think(st, lvl);
   const wait = Math.max(0, 450 - (Date.now() - t0)); if (wait) await new Promise(r => setTimeout(r, wait));
+  if (mine !== turnId) return; // another game or turn has started
   thinking = false;
   if (cur() !== st || G.over) { render(); return; }
   play(res);
 }
 
 /* ---------- rendering ---------- */
+let cursor = 60; // the square that Tab and the arrow keys are on
+const NAMES = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
+const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+function spoken(st, m, san) {
+  const what = m.castle ? `castles ${m.castle === 'K' ? 'king' : 'queen'} side` : `${NAMES[E.up(m.p)]} ${sqName(m.from)} ${m.cap ? 'takes ' + NAMES[E.up(m.cap)] + ' on' : 'to'} ${sqName(m.to)}`;
+  return `${nameOf(st.t)}: ${what}${m.promo ? ', promotes to ' + NAMES[E.up(m.promo)] : ''}${/#/.test(san) ? ', checkmate' : /\+/.test(san) ? ', check' : ''}`;
+}
 function render() {
-  const st = cur(), board = $('board'); board.innerHTML = '';
+  const st = cur(), board = $('board'), hadFocus = board.contains(document.activeElement); board.innerHTML = '';
   const last = G.moves[G.moves.length - 1], check = E.inCheck(st) ? st.b.indexOf(st.t === 'w' ? 'K' : 'k') : -1;
   const targets = sel >= 0 ? legalFrom.filter(m => m.from === sel) : [];
   for (let i = 0; i < 64; i++) {
@@ -419,7 +466,10 @@ function render() {
     if (targets.some(m => m.to === s)) { const t = document.createElement('div'); t.className = p || targets.some(m => m.to === s && m.ep) ? 'cap' : 'mv'; d.append(t); }
     if ((flipped ? r === 0 : r === 7)) { const c = document.createElement('span'); c.className = 'coord f'; c.textContent = FILES[f]; d.append(c); }
     if ((flipped ? f === 7 : f === 0)) { const c = document.createElement('span'); c.className = 'coord r'; c.textContent = 8 - r; d.append(c); }
+    d.tabIndex = s === cursor ? 0 : -1; d.setAttribute('role', 'button');
+    d.setAttribute('aria-label', sqName(s) + ', ' + (p ? (E.side(p) === 'w' ? 'white ' : 'black ') + NAMES[E.up(p)] : 'empty') + (s === sel ? ', selected' : '') + (targets.some(m => m.to === s) ? ', can move here' : '') + (hint && (s === hint.from || s === hint.to) ? ', hint' : '') + (s === check ? ', in check' : ''));
     board.append(d);
+    if (hadFocus && s === cursor) d.focus({ preventScroll: true });
   }
   // slide the moved piece from where it came from
   if (animate) {
@@ -448,7 +498,7 @@ function render() {
   if (G.over) msg = G.result === 'w' || G.result === 'b' ? `Checkmate — ${nameOf(G.result)} wins` : 'Draw';
   else if (thinking) msg = 'The computer is thinking…';
   else msg = `${nameOf(st.t)} to move${E.inCheck(st) ? ' · Check!' : ''}`;
-  $('status').textContent = msg;
+  setText($('status'), msg);
   // move list
   const mv = $('moves'); mv.innerHTML = '';
   for (let i = 0; i < G.sans.length; i += 2) {
@@ -486,19 +536,41 @@ function stats() {
 const humanTurn = () => !G.over && !thinking && (save.mode === '2' || cur().t === G.humanColor);
 let drag = null;
 function sqAt(x, y) { const el = document.elementFromPoint(x, y); const sq = el && el.closest && el.closest('.sq'); return sq ? +sq.dataset.s : -1; }
-$('board').addEventListener('pointerdown', e => {
-  const s = sqAt(e.clientX, e.clientY); if (s < 0 || !humanTurn()) return;
+// Select, move or deselect. True when a piece was picked up.
+function pick(s) {
+  if (s < 0 || !humanTurn()) return false;
+  cursor = s;
   const st = cur(), p = st.b[s];
-  if (sel >= 0 && legalFrom.some(m => m.from === sel && m.to === s)) { tryMove(sel, s); return; }
+  if (sel >= 0 && legalFrom.some(m => m.from === sel && m.to === s)) { tryMove(sel, s); return false; }
   if (p && E.side(p) === st.t) {
-    sel = s; hint = null; render();
+    sel = s; hint = null; render(); return true;
+  }
+  sel = -1; render(); return false;
+}
+$('board').addEventListener('pointerdown', e => {
+  if (drag) return; // a second finger must not take over the piece
+  const s = sqAt(e.clientX, e.clientY);
+  if (pick(s)) {
     const pcEl = $('board').querySelector(`[data-s="${s}"] .pc`);
-    drag = { s, x: e.clientX, y: e.clientY, moved: false, ghost: null, pcEl };
+    drag = { id: e.pointerId, s, x: e.clientX, y: e.clientY, moved: false, ghost: null, pcEl };
     $('board').setPointerCapture(e.pointerId);
-  } else { sel = -1; render(); }
+  }
+});
+// Keyboard and screen readers: arrows move, Enter or Space selects.
+$('board').addEventListener('click', e => { const sq = e.target.closest('.sq'); if (e.detail === 0 && sq) pick(+sq.dataset.s); });
+$('board').addEventListener('keydown', e => {
+  const sq = e.target.closest('.sq'); if (!sq) return;
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(+sq.dataset.s); return; }
+  if (!step) return;
+  e.preventDefault();
+  const i = flipped ? 63 - sq.dataset.s : +sq.dataset.s, x = (i & 7) + step[0], y = (i >> 3) + step[1];
+  if (x < 0 || x > 7 || y < 0 || y > 7) return;
+  sq.tabIndex = -1; cursor = flipped ? 63 - (y * 8 + x) : y * 8 + x;
+  const next = $('board').querySelector(`[data-s="${cursor}"]`); next.tabIndex = 0; next.focus();
 });
 $('board').addEventListener('pointermove', e => {
-  if (!drag) return;
+  if (!drag || e.pointerId !== drag.id) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
   if (!drag.moved) {
     drag.moved = true; drag.ghost = document.createElement('div'); drag.ghost.className = 'drag';
@@ -509,13 +581,15 @@ $('board').addEventListener('pointermove', e => {
   drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
 });
 function endDrag(e) {
-  if (!drag) return;
+  if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   if (d.ghost) d.ghost.remove();
+  if (d.moved && e.type !== 'pointerup') { render(); return; } // interrupted, so not a move
   if (d.moved) { const to = sqAt(e.clientX, e.clientY); if (to >= 0 && to !== d.s && legalFrom.some(m => m.from === d.s && m.to === to)) { tryMove(d.s, to); return; } render(); }
 }
 $('board').addEventListener('pointerup', endDrag);
 $('board').addEventListener('pointercancel', endDrag);
+$('board').addEventListener('lostpointercapture', endDrag);
 function tryMove(from, to) {
   const opts = legalFrom.filter(m => m.from === from && m.to === to);
   if (!opts.length) return;
@@ -523,37 +597,39 @@ function tryMove(from, to) {
   play({ from, to });
 }
 function askPromo(from, to, t) {
-  $('modal').innerHTML = `<h2>Promote to…</h2><div class="promo">${['Q', 'R', 'B', 'N'].map(k => `<button data-k="${k}">${pieceSVG(t === 'w' ? k : k.toLowerCase())}</button>`).join('')}</div>`;
-  $('ov').classList.add('show');
-  $('modal').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { $('ov').classList.remove('show'); play({ from, to, promo: t === 'w' ? b.dataset.k : b.dataset.k.toLowerCase() }); });
+  $('modal').innerHTML = `<h2>Promote to…</h2><div class="promo">${['Q', 'R', 'B', 'N'].map(k => `<button data-k="${k}" aria-label="${NAMES[k]}">${pieceSVG(t === 'w' ? k : k.toLowerCase())}</button>`).join('')}</div>`;
+  openOv('Promote to');
+  $('modal').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { closeOv(); play({ from, to, promo: t === 'w' ? b.dataset.k : b.dataset.k.toLowerCase() }); });
 }
 
 /* ---------- buttons & settings ---------- */
-$('new').onclick = () => { if (!G.moves.length || G.over || confirm('Start a new game?')) newGame(); };
+const mayReplace = () => !G.moves.length || G.over || confirm('Start a new game?');
+$('new').onclick = () => { if (mayReplace()) newGame(); };
 $('undo').onclick = () => {
   if (thinking || !G.moves.length) return;
   const n = save.mode === '1' ? (cur().t === G.humanColor ? 2 : 1) : 1;
   for (let i = 0; i < n && G.moves.length; i++) { G.states.pop(); G.sans.pop(); G.moves.pop(); }
   if (save.mode === '1' && cur().t !== G.humanColor && G.moves.length) { G.states.pop(); G.sans.pop(); G.moves.pop(); }
-  G.over = false; G.result = ''; sel = -1; hint = null; $('ov').classList.remove('show');
+  unrecord(); G.over = false; G.result = ''; sel = -1; hint = null; closeOv();
   save.game = G; persist(); render(); maybeAI();
 };
 $('hint').onclick = async () => {
   if (!humanTurn()) return;
   $('hint').disabled = true; $('status').textContent = 'Looking for a good move…';
-  const r = await think(cur(), { depth: 4, time: 1200, noise: 0 });
+  const st = cur(), r = await think(st, { depth: 4, time: 1200, noise: 0 });
+  if (cur() !== st || G.over) return; // the player has already moved on
   hint = { from: r.from, to: r.to }; sel = -1; render();
   $('status').textContent = `Hint: try ${sqName(r.from)} → ${sqName(r.to)}`;
 };
 $('flip').onclick = () => { flipped = !flipped; render(); };
-$('mode').onchange = e => { save.mode = e.target.value; persist(); newGame(); };
+$('mode').onchange = e => { if (!mayReplace()) return render(); save.mode = e.target.value; persist(); newGame(); };
 $('level').onchange = e => { save.level = +e.target.value; persist(); if (!G.moves.length) newGame(); else render(); };
-$('color').onchange = e => { save.color = e.target.value; persist(); newGame(); };
+$('color').onchange = e => { if (!mayReplace()) return render(); save.color = e.target.value; persist(); newGame(); };
 $('me').onchange = e => { save.me = +e.target.value; persist(); render(); };
 $('autoflip').onchange = e => { save.autoflip = e.target.checked; persist(); flipped = save.autoflip && cur().t === 'b'; render(); };
 document.querySelectorAll('.player .name').forEach(el => el.ondblclick = () => {
   const i = save.mode === '2' ? (el.closest('.player').id === 'pbot') === !flipped ? 0 : 1 : save.me;
-  const n = prompt('Name?', save.names[i]); if (n && n.trim()) { save.names[i] = n.trim().slice(0, 14); persist(); render(); }
+  const n = prompt('Name?', save.names[i]); if (n && n.trim()) { save.names[i] = n.trim().replace(/[<>&]/g, '').slice(0, 14) || save.names[i]; persist(); render(); }
 });
 
 /* ---------- sound ---------- */
@@ -570,7 +646,7 @@ function sound(kind) {
 }
 
 /* ---------- resume a saved game ---------- */
-if (save.game && save.game.states && save.game.states.length) {
+if (goodGame(save.game)) {
   G = save.game; flipped = save.mode === '1' ? G.humanColor === 'b' : (save.autoflip && cur().t === 'b');
   render(); if (G.over) showEnd(); else maybeAI();
 } else newGame();

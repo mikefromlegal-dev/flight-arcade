@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gantry Climb</title>
 <style>
   :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
@@ -17,14 +17,21 @@
   .card .k{color:var(--muted);font-size:12px;margin-top:2px}
   canvas{width:100%;height:auto;display:block;border-radius:16px;background:#121a2c;touch-action:none}
   .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-  select,button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+  select,button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;min-height:44px;cursor:pointer}
+  select{font-size:16px}
+  .touch,.touch button{touch-action:none;-webkit-touch-callout:none}
   .help{color:var(--muted);font-size:13px;text-align:center;line-height:1.5}
   .touch{display:none;justify-content:space-between;align-items:center}
   .dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,58px);gap:6px}
   .touch button{padding:0;font-size:22px;border-radius:16px}
   #tj{width:84px;height:84px;font-size:18px}
   @media (pointer:coarse){ .touch{display:flex} }
-  .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+  /* Short phones: shrink the picture so the buttons under it stay on screen */
+  @media (pointer:coarse) and (orientation:portrait){ canvas{width:auto;max-width:100%;max-height:max(240px,calc(100svh - 275px));margin:0 auto} }
+  .wrap{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  html{touch-action:manipulation}
+  .top a{display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding-right:12px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
   /* Phone held sideways: game fills the height, touch controls float in the corners */
   @media (orientation: landscape) and (max-height: 540px) {
@@ -59,14 +66,15 @@
     <div class="card p1"><b id="n1">Player 1</b><div class="k" id="k1"></div></div>
     <div class="card p2"><b id="n2">Player 2</b><div class="k" id="k2"></div></div>
   </div>
-  <canvas tabindex="0" id="cv" width="600" height="680"></canvas>
+  <canvas tabindex="0" id="cv" width="600" height="680" role="img" aria-label="Gantry Climb game screen"></canvas>
+  <div class="sr" id="say" role="status"></div>
   <div class="touch">
-    <div class="dpad"><span></span><button data-k="up">▲</button><span></span><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div>
+    <div class="dpad"><span></span><button data-k="up" aria-label="Climb up">▲</button><span></span><button data-k="left" aria-label="Left">◀</button><button data-k="down" aria-label="Climb down">▼</button><button data-k="right" aria-label="Right">▶</button></div>
     <button id="tj">JUMP</button>
   </div>
   <div class="controls">
-    <select id="mode"><option value="1">1 player</option><option value="2">2 players race</option></select>
-    <select id="who"><option value="0">Player 1 plays</option><option value="1">Player 2 plays</option></select>
+    <select id="mode" aria-label="Players"><option value="1">1 player</option><option value="2">2 players race</option></select>
+    <select id="who" aria-label="Who plays"><option value="0">Player 1 plays</option><option value="1">Player 2 plays</option></select>
     <button id="restart">New run</button>
   </div>
   <div class="help" id="help"></div>
@@ -79,6 +87,13 @@
   const KEY = 'gantryclimb-save-v1';
   let save = {mode:'1', who:0, names:['Player 1','Player 2'], best:[0,0], bestLevel:[1,1], raceWins:[0,0]};
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch(e){}
+  // Broken parts of a damaged save get their starting value.
+  const num = (v, min) => Number.isFinite(v) && v >= min ? v : min, pair = (v, min) => [0, 1].map(i => num((v || [])[i], min));
+  save.best = pair(save.best, 0); save.bestLevel = pair(save.bestLevel, 1); save.raceWins = pair(save.raceWins, 0);
+  save.names = [0, 1].map(i => typeof (save.names || [])[i] === 'string' ? save.names[i] : 'Player ' + (i + 1));
+  save.who = +save.who === 1 ? 1 : 0; save.mode = save.mode === '2' ? '2' : '1';
+  const say = t => { document.getElementById('say').textContent = t; }; // for screen readers
+  const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
 
   // ---------- the gantry ----------
@@ -100,7 +115,7 @@
   const BOSS = {x: 70};
 
   // ---------- state ----------
-  let players, boxes, level, throwT, state, msg, msgT, bossAnim = 0, stars = [];
+  let players, boxes, level, throwT, state, msg, msgT, bossAnim = 0, stars = [], nextLevel = 0;
   for (let i = 0; i < 40; i++) stars.push([Math.random()*W, Math.random()*120]);
 
   function mkPlayer(i){
@@ -110,6 +125,7 @@
   function placeOnGirder(p, k){ p.g = k; p.y = surf(G[k], p.x); p.air = false; p.vy = 0; p.climb = null; }
 
   function newRun(){
+    clearTimeout(nextLevel); // a level change still on its way would restart this run
     level = 1; players = [mkPlayer(0)];
     if (save.mode === '2') players.push(mkPlayer(1));
     players.forEach(p => placeOnGirder(p, 5));
@@ -118,7 +134,7 @@
   function startLevel(){
     boxes = []; throwT = 1.2; state = 'play';
     players.forEach(p => { p.x = p.i ? 560 : 40; placeOnGirder(p, 5); p.dead = 0; p.inv = 1.5; p.jumped = new Set(); });
-    msg = 'Level ' + level; msgT = 1.4; ui();
+    msg = 'Level ' + level; msgT = 1.4; say(msg); ui();
   }
   const speed = () => 95 + level * 14;
   const throwEvery = () => Math.max(1.0, 2.6 - level * 0.18);
@@ -155,6 +171,8 @@
   });
   $('tj').addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'over') newRun(); else jumpQ[0] = 0.12; });
   cv.addEventListener('pointerdown', () => { if (state === 'over') newRun(); });
+  const letGo = () => { for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = false; };
+  addEventListener('blur', letGo); addEventListener('pagehide', letGo); document.addEventListener('visibilitychange', letGo);
 
   // ---------- update ----------
   function updatePlayer(p, dt){
@@ -236,31 +254,35 @@
       if (Math.abs(bx - px) < b.r + p.w/2 - 3 && Math.abs(by - py) < b.r + p.h/2 - 4){ hurt(p); return; }
       // cleared a hatbox with a jump
       if (p.air && !p.jumped.has(b.id) && Math.abs(bx - px) < 12 && py < by && by - py < 70){
-        p.jumped.add(b.id); p.score += 100; pops.push({x: px, y: py - 20, t: 0.8, s: '+100'}); }
+        p.jumped.add(b.id); p.score += 100; keepBest(); pops.push({x: px, y: py - 20, t: 0.8, s: '+100'}); }
     }
   }
   let pops = [];
   function hurt(p){
     if (p.dead) return;
     p.dead = 1.0; p.climb = null; p.air = false;
-    if (save.mode === '1'){ p.lives--; }
+    if (save.mode === '1'){ p.lives--; say(`Hit! ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left.`); }
+  }
+  // Saved as soon as it is beaten, so leaving in the middle of a level keeps it.
+  function keepBest(){
+    const p = players[0], w = save.who; if (save.mode !== '1' || (p.score <= save.best[w] && level <= save.bestLevel[w])) return;
+    save.best[w] = Math.max(save.best[w], p.score); save.bestLevel[w] = Math.max(save.bestLevel[w], level); persist();
   }
 
   function reachGoal(p){
     if (state !== 'play') return;
     if (save.mode === '1'){
       p.score += 1000 + level * 200; level++;
-      const w = save.who; save.best[w] = Math.max(save.best[w], p.score); save.bestLevel[w] = Math.max(save.bestLevel[w], level); persist();
-      state = 'between'; msg = 'Boarded! Level ' + level + ' next'; msgT = 1.6; setTimeout(startLevel, 1600);
+      keepBest();
+      state = 'between'; msg = 'Boarded! Level ' + level + ' next'; msgT = 1.6; nextLevel = setTimeout(startLevel, 1600);
     } else {
       save.raceWins[p.i]++; persist(); level++;
-      state = 'between'; msg = save.names[p.i] + ' wins the round!'; msgT = 1.8; setTimeout(startLevel, 1800);
+      state = 'between'; msg = save.names[p.i] + ' wins the round!'; msgT = 1.8; nextLevel = setTimeout(startLevel, 1800);
     }
-    ui();
+    say(msg); ui();
   }
   function gameOver(){
-    state = 'over'; const p = players[0], w = save.who;
-    save.best[w] = Math.max(save.best[w], p.score); save.bestLevel[w] = Math.max(save.bestLevel[w], level); persist(); ui();
+    state = 'over'; keepBest(); ui(); say(`Game over. Level ${level}, score ${players[0].score}. Tap the picture or press Space for a new run.`);
   }
 
   function update(dt){
@@ -316,8 +338,8 @@
     }
     // players
     for (const p of players){
-      if (p.dead && Math.floor(p.dead * 10) % 2) continue;
-      if (p.inv > 0 && Math.floor(p.inv * 12) % 2) continue;
+      if (CALM) ctx.globalAlpha = p.dead || p.inv > 0 ? .5 : 1; // no blinking with reduced motion
+      else if ((p.dead && Math.floor(p.dead * 10) % 2) || (p.inv > 0 && Math.floor(p.inv * 12) % 2)) continue;
       const x = p.x, y = p.y;
       ctx.fillStyle = p.col; ctx.fillRect(x - 8, y - 20, 16, 13);
       ctx.fillStyle = '#2a3550'; ctx.fillRect(x - 7, y - 7, 5, 7); ctx.fillRect(x + 2, y - 7, 5, 7);
@@ -359,7 +381,7 @@
   $('mode').onchange = () => { save.mode = $('mode').value; persist(); newRun(); };
   $('who').onchange = () => { save.who = +$('who').value; persist(); newRun(); };
   $('restart').onclick = newRun;
-  [$('n1'), $('n2')].forEach((el, i) => el.ondblclick = () => { const n = prompt('Name?', save.names[i]); if (n && n.trim()){ save.names[i] = n.trim().slice(0,14); persist(); ui(); } });
+  [$('n1'), $('n2')].forEach((el, i) => el.ondblclick = () => { const n = prompt('Name?', save.names[i]); if (n && n.trim()){ save.names[i] = n.trim().replace(/[<>&]/g, '').slice(0,14) || save.names[i]; persist(); ui(); } });
 
   newRun(); requestAnimationFrame(loop);
   window.__gc = {get players(){return players}, get boxes(){return boxes}, get state(){return state}, get level(){return level}, keys, LADDERS, G, newRun, save:()=>save};

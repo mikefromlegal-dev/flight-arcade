@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Baggage Blitz</title>
 <style>
   :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
@@ -12,18 +12,21 @@
   .top{display:flex;align-items:center;justify-content:space-between}
   h1{font-size:20px;margin:0} a{color:var(--muted);text-decoration:none;font-size:14px}
   .players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .card{background:var(--panel);border-radius:14px;padding:10px 14px;border:2px solid transparent;cursor:pointer}
+  .card{background:var(--panel);border-radius:14px;padding:10px 14px;border:2px solid transparent;cursor:pointer;font:inherit;color:inherit;text-align:left}
   .card.sel.p1{border-color:var(--p1)} .card.sel.p2{border-color:var(--p2)}
   .card b{font-size:16px} .p1 b{color:var(--p1)} .p2 b{color:var(--p2)}
-  .card .k{color:var(--muted);font-size:13px;margin-top:3px}
+  .card .k{display:block;color:var(--muted);font-size:13px;margin-top:3px}
   canvas{width:100%;height:auto;display:block;border-radius:16px;touch-action:none;cursor:grab}
   .levels{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-  .levels button{min-width:46px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;font-size:13px;cursor:pointer}
+  .levels button{min-width:46px;min-height:44px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font:inherit;font-size:13px;cursor:pointer}
   .levels button.cur{border-color:#ffd24a}
   .levels button:disabled{opacity:.3;cursor:not-allowed}
   .levels small{display:block;color:#ffd24a;font-size:11px;letter-spacing:1px}
   .help{color:var(--muted);font-size:13px;text-align:center;line-height:1.5}
-  .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+  .wrap{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  html{touch-action:manipulation}
+  .top a{display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding-right:12px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
   /* Phone held sideways: game fills the height, touch controls float in the corners */
   @media (orientation: landscape) and (max-height: 540px) {
@@ -55,11 +58,12 @@
 <div class="wrap">
   <div class="top"><a href="index.html">‹ Arcade</a><h1>Baggage Blitz</h1><span style="width:50px"></span></div>
   <div class="players">
-    <div class="card p1 sel" data-p="0"><b id="pn0">Player 1</b><div class="k" id="pk0"></div></div>
-    <div class="card p2" data-p="1"><b id="pn1">Player 2</b><div class="k" id="pk1"></div></div>
+    <button class="card p1 sel" data-p="0"><b id="pn0">Player 1</b><span class="k" id="pk0"></span></button>
+    <button class="card p2" data-p="1"><b id="pn1">Player 2</b><span class="k" id="pk1"></span></button>
   </div>
-  <div style="display:flex;justify-content:center"><select id="mode" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
-  <canvas tabindex="0" id="cv" width="1000" height="500"></canvas>
+  <div style="display:flex;justify-content:center"><select id="mode" aria-label="Players" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;min-height:44px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
+  <canvas tabindex="0" id="cv" width="1000" height="500" role="img" aria-label="Baggage Blitz game screen"></canvas>
+  <div class="sr" id="say" role="status"></div>
   <div class="levels" id="levels"></div>
   <div class="help">Drag back from the launcher and let go to fling a bag. Knock out every gremlin hiding in the crate towers.<br>
   Wood crates break easily, steel ones don't. Leftover bags earn bonus points. Stars and unlocked levels save per player · R restarts.</div>
@@ -70,7 +74,12 @@
   const W = 1000, H = 500, GROUND = 450, SLING = {x: 160, y: 360};
   const KEY = 'baggageblitz-save-v1';
   let save = {active:0, players:[{name:'Player 1',stars:{},unlocked:1,best:{}},{name:'Player 2',stars:{},unlocked:1,best:{}}]};
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.players) save = s; } catch(e){}
+  // Keep whatever is good in a damaged save; missing or broken parts get their starting value.
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.players) save = Object.assign({}, s, {players: save.players.map((d, i) => Object.assign(d, s.players[i]))}); } catch(e){}
+  const num = (v, min) => Number.isFinite(v) && v >= min ? v : min;
+  save.active = save.active === 1 ? 1 : 0;
+  save.players.forEach((p, i) => { if (typeof p.name !== 'string') p.name = 'Player ' + (i + 1); for (const k of ['stars','best']) if (!p[k] || typeof p[k] !== 'object') p[k] = {}; p.unlocked = Math.min(10, Math.floor(num(p.unlocked, 1))); if (!(p.cur >= 0 && p.cur < 10)) delete p.cur; });
+  const say = t => { document.getElementById('say').textContent = t; }; // for screen readers
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
   const P = () => save.players[save.active];
   save.mode = save.mode || '1'; let banner = 0;
@@ -101,7 +110,7 @@
                           ...tower(790, 3, {mat:'s', top:true}).map(p => [p[0], p[1], p[2]-30, p[3], p[4]]), ['g', 920, GROUND, 28, 28]]});
 
   // ---------- physics (axis-aligned boxes + circle bag) ----------
-  let bodies, bag, bagsLeft, state, levelIdx, score, drag = null, settleT = 0, popups = [], trail = [];
+  let bodies, bag, bagsLeft, state, levelIdx, score, drag = null, dragId = null, settleT = 0, popups = [], trail = [];
   const HP = {w: 40, s: 200, g: 5};
   function mk(type, x, yb, w, h){
     const mass = type === 's' ? w*h*0.004 : type === 'g' ? 0.9 : w*h*0.0015;
@@ -110,7 +119,7 @@
   function loadLevel(i){
     levelIdx = i; const L = LV[i];
     bodies = L.parts.map(p => mk(...p));
-    bagsLeft = L.bags; score = 0; bag = null; state = 'aim'; settleT = 0; popups = []; trail = [];
+    bagsLeft = L.bags; score = 0; bag = null; drag = null; state = 'aim'; settleT = 0; popups = []; trail = [];
     for (let k = 0; k < 90; k++) step(1/120, true); // settle the towers before play
     bodies.forEach(b => { b.vx = b.vy = 0; b.hp = HP[b.type]; });
     ui();
@@ -205,12 +214,15 @@
   function pos(e){ const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height}; }
   cv.addEventListener('pointerdown', e => {
     if (state !== 'aim') { if (state === 'done') next(); return; }
-    const p = pos(e); if (Math.hypot(p.x - SLING.x, p.y - SLING.y) < 90){ drag = p; cv.setPointerCapture(e.pointerId); }
+    const p = pos(e); if (Math.hypot(p.x - SLING.x, p.y - SLING.y) < 90 && !drag){ drag = p; dragId = e.pointerId; cv.setPointerCapture(e.pointerId); }
   });
-  cv.addEventListener('pointermove', e => { if (drag) drag = pos(e); });
-  cv.addEventListener('pointerup', () => {
-    if (!drag) return;
-    const v = pull(); drag = null;
+  cv.addEventListener('pointermove', e => { if (drag && e.pointerId === dragId) drag = pos(e); });
+  const cancelDrag = () => { drag = dragId = null; };
+  cv.addEventListener('pointercancel', e => { if (e.pointerId === dragId) cancelDrag(); });
+  addEventListener('blur', cancelDrag);
+  cv.addEventListener('pointerup', e => {
+    if (!drag || (dragId !== null && e.pointerId !== dragId)) return;
+    const v = pull(); cancelDrag();
     if (Math.hypot(v.dx, v.dy) < 15) return;
     bag = {x: SLING.x + v.dx, y: SLING.y + v.dy, r: 16, vx: -v.dx * POWER, vy: -v.dy * POWER, inv: 1/5, flying: true, hp: 1e9, alive: true, type: 'bag'};
     bagsLeft--; state = 'fly'; settleT = 0; trail = [];
@@ -222,21 +234,23 @@
   function motion(){ let m = 0; for (const b of bodies) if (b.alive) m = Math.max(m, Math.abs(b.vx) + Math.abs(b.vy));
     if (bag && bag.flying) m = Math.max(m, Math.abs(bag.vx) + Math.abs(bag.vy)); return m; }
 
+  // Always the same step size, so towers fall the same way at 60 and 120 frames a second.
+  const STEP = 1/240; let owed = 0;
   function update(dt){
-    for (let i = 0; i < 4; i++) step(dt/4);
-    if (bag && bag.flying && Math.random() < 0.5) trail.push([bag.x, bag.y]);
+    for (owed += dt; owed >= STEP; owed -= STEP) step(STEP);
+    if (bag && bag.flying && Math.random() < 30*dt) trail.push([bag.x, bag.y]);
     popups.forEach(p => { p.t -= dt; p.y -= 30*dt; }); popups = popups.filter(p => p.t > 0);
     banner = Math.max(0, banner - dt);
     if (state === 'fly'){
       settleT += dt;
-      const off = bag.x > W + 50 || bag.x < -50;
-      if ((settleT > 1.2 && motion() < 25) || settleT > 7 || off){
-        if (bag) bag.flying = false;
+      if (bag.x > W + 50 || bag.x < -50) bag.flying = false; // gone, but the towers may still be falling
+      if ((settleT > 1.2 && motion() < 25) || settleT > 7){
+        bag.flying = false;
         if (!gremlinsLeft()) finish(true);
         else if (bagsLeft <= 0) finish(false);
         else { state = 'aim'; bag = null; }
       }
-    }
+    } else if (state === 'aim' && !gremlinsLeft()){ cancelDrag(); finish(true); } // the last one was hit by late rubble
   }
 
   function finish(won){
@@ -250,14 +264,14 @@
       p.unlocked = Math.max(p.unlocked, Math.min(LV.length, k + 1));
       persist(); resultMsg = {won, stars, score};
     } else resultMsg = {won, stars: 0, score};
-    ui();
+    say(won ? `Level cleared! ${resultMsg.stars} of 3 stars, score ${score}.` : 'Out of bags! Try again.'); ui();
   }
   let resultMsg = null;
   function next(){
     let target = (resultMsg && resultMsg.won && levelIdx + 1 < LV.length) ? levelIdx + 1 : levelIdx;
     resultMsg = null;
     if (save.mode === '2'){ P().cur = target; save.active = 1 - save.active; persist();
-      target = P().cur ?? (Math.min(P().unlocked, LV.length) - 1); banner = 2.2; }
+      target = P().cur ?? (Math.min(P().unlocked, LV.length) - 1); banner = 2.2; say(`${P().name}'s turn!`); }
     loadLevel(target);
   }
 
@@ -348,11 +362,13 @@
       document.getElementById('pn'+i).textContent = p.name;
       document.getElementById('pk'+i).textContent = `★ ${st} / ${LV.length*3} stars · level ${p.unlocked} unlocked`;
       document.querySelector(`.card[data-p="${i}"]`).classList.toggle('sel', i === save.active);
+      document.querySelector(`.card[data-p="${i}"]`).setAttribute('aria-pressed', i === save.active);
     });
-    const box = document.getElementById('levels'); box.innerHTML = '';
-    LV.forEach((_, i) => { const b = document.createElement('button'); const s = P().stars[i+1] || 0;
+    const box = document.getElementById('levels');
+    LV.forEach((_, i) => { const b = box.children[i] || box.appendChild(document.createElement('button')); const s = P().stars[i+1] || 0;
       b.innerHTML = `${i+1}<small>${'★'.repeat(s)}${'·'.repeat(3-s)}</small>`; b.disabled = i + 1 > P().unlocked;
-      b.className = i === levelIdx ? 'cur' : ''; b.onclick = () => loadLevel(i); box.appendChild(b); });
+      b.className = i === levelIdx ? 'cur' : ''; b.onclick = () => loadLevel(i);
+      b.setAttribute('aria-label', `Level ${i+1}, ${s} of 3 stars`); b.setAttribute('aria-pressed', i === levelIdx); });
   }
   document.querySelectorAll('.card').forEach(c => {
     c.onclick = () => { save.active = +c.dataset.p; persist(); loadLevel(Math.min(P().unlocked, LV.length) - 1); };

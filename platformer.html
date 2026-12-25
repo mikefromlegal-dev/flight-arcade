@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jetpack Jo</title>
 <style>
   :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
@@ -12,19 +12,23 @@
   .top{display:flex;align-items:center;justify-content:space-between}
   h1{font-size:20px;margin:0} a{color:var(--muted);text-decoration:none;font-size:14px}
   .players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .card{background:var(--panel);border-radius:14px;padding:10px 14px;border:2px solid transparent;cursor:pointer}
+  .card{background:var(--panel);border-radius:14px;padding:10px 14px;border:2px solid transparent;cursor:pointer;font:inherit;color:inherit;text-align:left}
   .card.sel.p1{border-color:var(--p1)} .card.sel.p2{border-color:var(--p2)}
   .card b{font-size:16px} .p1 b{color:var(--p1)} .p2 b{color:var(--p2)}
-  .card .k{color:var(--muted);font-size:13px;margin-top:3px}
+  .card .k{display:block;color:var(--muted);font-size:13px;margin-top:3px}
   canvas{width:100%;height:auto;display:block;border-radius:16px;background:#1b2a4a;touch-action:none}
   .help{color:var(--muted);font-size:13px;text-align:center;line-height:1.5}
   .touch{display:none;justify-content:space-between}
+  .touch,.touch button{touch-action:none;-webkit-touch-callout:none}
   .touch div{display:flex;gap:10px}
   .touch button{width:70px;height:70px;border-radius:18px;background:var(--panel);color:var(--text);border:1px solid var(--line);font-size:26px}
   @media (pointer:coarse){ .touch{display:flex} }
   .row{display:flex;gap:8px;justify-content:center}
-  .row button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
-  .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+  .row button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;font:inherit;font-size:13px;cursor:pointer}
+  .wrap{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  html{touch-action:manipulation}
+  .top a{display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding-right:12px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
   /* Phone held sideways: game fills the height, touch controls float in the corners */
   @media (orientation: landscape) and (max-height: 540px) {
@@ -56,14 +60,15 @@
 <div class="wrap">
   <div class="top"><a href="index.html">‹ Arcade</a><h1>Jetpack Jo</h1><span style="width:50px"></span></div>
   <div class="players">
-    <div class="card p1 sel" data-p="0"><b id="pn0">Player 1</b><div class="k" id="pk0"></div></div>
-    <div class="card p2" data-p="1"><b id="pn1">Player 2</b><div class="k" id="pk1"></div></div>
+    <button class="card p1 sel" data-p="0"><b id="pn0">Player 1</b><span class="k" id="pk0"></span></button>
+    <button class="card p2" data-p="1"><b id="pn1">Player 2</b><span class="k" id="pk1"></span></button>
   </div>
-  <div style="display:flex;justify-content:center"><select id="mode" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
-  <canvas tabindex="0" id="cv" width="800" height="448"></canvas>
+  <div style="display:flex;justify-content:center"><select id="mode" aria-label="Players" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;min-height:44px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
+  <canvas tabindex="0" id="cv" width="800" height="448" role="img" aria-label="Jetpack Jo game screen"></canvas>
+  <div class="sr" id="say" role="status"></div>
   <div class="touch">
-    <div><button id="tl">◀</button><button id="tr">▶</button></div>
-    <div><button id="tj">⤒</button></div>
+    <div><button id="tl" aria-label="Run left">◀</button><button id="tr" aria-label="Run right">▶</button></div>
+    <div><button id="tj" aria-label="Jump">⤒</button></div>
   </div>
   <div class="row"><button id="prev">◀ Replay earlier level</button><button id="next">Latest level ▶</button><button id="skip" disabled>Skip level (after 5 falls)</button></div>
   <div class="help">← → or A D to run · Space / ↑ / W to jump (hold for higher) · Stomp the dust bunnies, grab tokens, bonk ★ blocks from below.<br>
@@ -75,12 +80,18 @@
   const T = 32, ROWS = 14, VW = 800;
   const KEY = 'jetpackjo-save-v1';
   let save = {active:0, players:[{name:'Player 1',level:1,max:1,tokens:0,falls:0},{name:'Player 2',level:1,max:1,tokens:0,falls:0}]};
-  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.players) save = s; } catch(e){}
+  // Keep whatever is good in a damaged save; missing or broken parts get their starting value.
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.players) save = Object.assign({}, s, {players: save.players.map((d, i) => Object.assign(d, s.players[i]))}); } catch(e){}
+  const num = (v, min) => Number.isFinite(v) && v >= min ? v : min;
+  save.active = save.active === 1 ? 1 : 0;
+  save.players.forEach((p, i) => { if (typeof p.name !== 'string') p.name = 'Player ' + (i + 1); for (const k of ['tokens','falls']) p[k] = num(p[k], 0); p.max = Math.floor(num(p.max, 1)); p.level = Math.min(p.max, Math.floor(num(p.level, 1))); });
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
   const P = () => save.players[save.active];
-  save.mode = save.mode || '1'; let handing = false;
+  save.mode = save.mode || '1'; let handing = false, after = 0;
+  const say = t => { document.getElementById('say').textContent = t; }; // for screen readers
+  const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function handover(delay){ if (handing) return; handing = true;
-    setTimeout(() => { handing = false; save.active = 1 - save.active; persist(); loadLevel(); }, delay); }
+    after = setTimeout(() => { handing = false; save.active = 1 - save.active; persist(); loadLevel(); }, delay); }
 
   // ---------- level generator (seeded, so level N is always the same) ----------
   function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -135,8 +146,8 @@
     start = {x: 2 * T, y: (ROWS - 3) * T - 30};
     goalX = (COLS - 5) * T;
     checkX = Math.floor(COLS / 2) * T; checkHit = false;
-    // make sure the checkpoint column stands on ground
-    let cx = Math.floor(COLS / 2); while (cols[cx] && !cols[cx].h) cx++; checkX = cx * T;
+    // make sure the checkpoint column stands on ground, clear of spikes
+    let cx = Math.floor(COLS / 2); while (cols[cx] && (!cols[cx].h || cols[cx].spike)) cx++; checkX = cx * T;
   }
 
   // ---------- player & world ----------
@@ -148,12 +159,13 @@
   function spawn(){
     const sx = checkHit ? checkX : start.x;
     let sy = 0; const tx = Math.floor(sx / T); while (sy < ROWS && !solid(tx, sy)) sy++;
-    pl = {x: sx, y: (sy - 1) * T + 2, w: 22, h: 30, vx: 0, vy: 0, ground: false, face: 1, dead: 0};
+    pl = {x: sx, y: (sy - 1) * T + 2, w: 22, h: 30, vx: 0, vy: 0, ground: false, face: 1, dead: 0, safe: 1.2}; // safe: seconds in which a bunny cannot hurt
   }
   function loadLevel(){
+    clearTimeout(after); handing = false; // a level change still on its way would restart this one
     generate(P().level); levelTokens = 0; particles = []; levelFalls = 0;
     document.getElementById('skip').disabled = true;
-    spawn(); cam = 0; state = 'play'; msg = (save.mode === '2' ? P().name + "'s turn · " : '') + 'Level ' + P().level; msgT = 1.6; ui();
+    spawn(); cam = 0; state = 'play'; msg = (save.mode === '2' ? P().name + "'s turn · " : '') + 'Level ' + P().level; msgT = 1.6; say(msg); ui();
   }
 
   function moveAxis(o, dx, dy){
@@ -173,13 +185,13 @@
     return hit;
   }
 
-  function burst(x, y, c, n){ for (let i = 0; i < n; i++) particles.push({x, y, vx: (Math.random()-.5)*240, vy: -Math.random()*260, t: .6, c}); }
+  function burst(x, y, c, n){ if (CALM) return; for (let i = 0; i < n; i++) particles.push({x, y, vx: (Math.random()-.5)*240, vy: -Math.random()*260, t: .6, c}); }
 
   function die(){
     if (pl.dead) return;
-    pl.dead = 0.9; P().falls++; levelFalls++; persist();
+    pl.dead = 0.9; P().falls++; levelFalls++; persist(); say(checkHit ? 'Oops! Back to the checkpoint.' : 'Oops! Back to the start.');
     if (levelFalls >= 5) document.getElementById('skip').disabled = false;
-    if (save.mode === '2' && levelFalls >= 3){ msg = `3 falls — ${save.players[1 - save.active].name}'s turn`; msgT = 1.6; handover(1500); } burst(pl.x + 11, pl.y + 15, '#ff8a5c', 14);
+    if (save.mode === '2' && levelFalls >= 3){ msg = `3 falls — ${save.players[1 - save.active].name}'s turn`; msgT = 1.6; say(msg); handover(1500); } burst(pl.x + 11, pl.y + 15, '#ff8a5c', 14);
   }
 
   function update(dt){
@@ -189,6 +201,7 @@
     if (state === 'won'){ return; }
     if (pl.dead){ pl.dead -= dt; if (pl.dead <= 0 && !handing){ spawn(); } else if (pl.dead <= 0) pl.dead = 0.01; return; }
 
+    pl.safe -= dt;
     const left = keys.ArrowLeft || keys.KeyA || keys.tl, right = keys.ArrowRight || keys.KeyD || keys.tr;
     const accel = pl.ground ? 2200 : 1400, max = 270;
     if (left && !right){ pl.vx = Math.max(-max, pl.vx - accel*dt); pl.face = -1; }
@@ -231,11 +244,11 @@
       if (e.y > ROWS * T + 40) e.alive = false;
       if (pl.x < e.x + e.w && pl.x + pl.w > e.x && pl.y < e.y + e.h && pl.y + pl.h > e.y){
         if (pl.vy > 0 && pl.y + pl.h - e.y < 16){ e.alive = false; e.squash = 0.4; pl.vy = jumpHeld ? -560 : -360; burst(e.x+12, e.y+12, '#c9b8a8', 10); }
-        else die();
+        else if (pl.safe <= 0) die();
       }
     }
 
-    if (!checkHit && pl.x >= checkX){ checkHit = true; msg = 'Checkpoint!'; msgT = 1.2; }
+    if (!checkHit && pl.x >= checkX){ checkHit = true; msg = 'Checkpoint!'; msgT = 1.2; say(msg); }
     if (pl.x >= goalX){ win(); }
     cam = Math.max(0, Math.min(COLS*T - VW, pl.x - VW*0.4));
   }
@@ -246,7 +259,8 @@
     msg = `Level ${p.level} complete! +${levelTokens} tokens`; msgT = 99;
     if (p.level === p.max){ p.max++; }
     p.level++; persist(); ui();
-    if (save.mode === '2'){ msg += ` · ${save.players[1 - save.active].name} next`; handover(1800); } else setTimeout(loadLevel, 1800);
+    if (save.mode === '2'){ msg += ` · ${save.players[1 - save.active].name} next`; handover(1800); } else after = setTimeout(loadLevel, 1800);
+    say(msg);
   }
 
   // ---------- drawing ----------
@@ -310,6 +324,7 @@
     }
     // player: little pilot with jetpack
     if (!pl.dead){
+      ctx.globalAlpha = pl.safe > 0 && checkHit ? .6 : 1;
       const x = pl.x, y = pl.y, f = pl.face, col = save.active ? '#5cc8ff' : '#ff8a5c';
       ctx.fillStyle = '#9aa6bd'; ctx.fillRect(f > 0 ? x - 4 : x + pl.w - 2, y + 12, 7, 13); // jetpack
       if (!pl.ground){ ctx.fillStyle = '#ffd24a'; ctx.beginPath(); const fx = f > 0 ? x - 1 : x + pl.w + 1;
@@ -349,6 +364,7 @@
       document.getElementById('pn'+i).textContent = p.name;
       document.getElementById('pk'+i).textContent = `Level ${p.max} reached · ★ ${p.tokens} tokens · ${p.falls} oopsies`;
       document.querySelector(`.card[data-p="${i}"]`).classList.toggle('sel', i === save.active);
+      document.querySelector(`.card[data-p="${i}"]`).setAttribute('aria-pressed', i === save.active);
     });
   }
   const JUMP = ['Space','ArrowUp','KeyW'];
@@ -361,6 +377,8 @@
   addEventListener('keyup', e => { keys[e.code] = false; if (JUMP.includes(e.code)) jumpHeld = false; });
   const hold = (id, on, off) => { const b = document.getElementById(id);
     b.addEventListener('pointerdown', e => { e.preventDefault(); on(); }); ['pointerup','pointerleave','pointercancel'].forEach(t => b.addEventListener(t, off)); };
+  const letGo = () => { for (const k in keys) keys[k] = false; jumpHeld = false; };
+  addEventListener('blur', letGo); addEventListener('pagehide', letGo); document.addEventListener('visibilitychange', letGo);
   hold('tl', () => keys.tl = true, () => keys.tl = false);
   hold('tr', () => keys.tr = true, () => keys.tr = false);
   hold('tj', () => { jumpBuf = 0.12; jumpHeld = true; }, () => jumpHeld = false);

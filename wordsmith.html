@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wordsmith</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -17,7 +17,10 @@
         --sq:#f3ecdc;--tw:#e8735f;--dw:#f2b0a3;--tl:#4f8fc8;--dl:#a9cdea;--tile:#f6e2b3}
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
-  .wrap{max-width:1000px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px 16px;display:flex;flex-direction:column;gap:10px}
+  .wrap{max-width:1000px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 12px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  html{touch-action:manipulation}
+  .top a{display:inline-flex;align-items:center;min-height:44px;margin:-12px 0;padding-right:12px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .top h1{font-size:20px;margin:0}
   a{color:var(--muted);text-decoration:none;font-size:14px}
@@ -31,7 +34,7 @@
   .pl.p0 .sc{color:var(--p1)}.pl.p1 .sc{color:var(--p2)}
   .boardwrap{width:100%;max-width:min(100%,640px);overflow:auto;border-radius:10px;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
   .board{--n:15;width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(15,1fr);gap:2px;padding:4px;background:#c9b48f;border-radius:10px;touch-action:none}
-  .zoom .board{width:180%}
+  .zoom .board{width:180%;touch-action:pan-x pan-y}
   .c{position:relative;background:var(--sq);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:clamp(6px,1.35vw,10px);font-weight:800;color:#0009;container-type:size}
   .c.tw{background:var(--tw);color:#fff}.c.dw{background:var(--dw);color:#7a2e22}.c.tl{background:var(--tl);color:#fff}.c.dl{background:var(--dl);color:#1d4e78}
   .c.star::after{content:"★";font-size:150%;color:#7a2e22}
@@ -50,7 +53,8 @@
   .rt.empty{background:#ffffff0d;box-shadow:inset 0 0 0 2px #ffffff14;cursor:default}
   .ghost{position:fixed;z-index:80;pointer-events:none;width:58px;height:58px;transform:translate(-50%,-75%);border-radius:8px;background:linear-gradient(160deg,#fff4c9,#f5d67a);box-shadow:0 12px 20px #0008;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:30px;color:#2b2116}
   .actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;font-weight:600;min-height:44px;cursor:pointer}
+  select{font-size:16px}
   button:disabled{opacity:.45}
   button.play{background:#2f6f5e;border-color:#3d8a75;min-width:120px}
   .status{text-align:center;color:var(--muted);font-size:14px;min-height:20px}
@@ -69,16 +73,21 @@
   .modal p{color:var(--muted);margin:6px 0 14px}
   .letters{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}
   .letters button{padding:8px 0;font-size:18px;font-weight:800}
-  .swaprack{display:flex;gap:6px;justify-content:center;margin:10px 0}
-  .swaprack .rt{width:44px;font-size:22px}
+  .swaprack{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}
+  .swaprack .rt{width:44px;padding:0;border:0;font-size:22px}
+  @media (max-width:420px){.letters{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}}
   .swaprack .rt.pick{box-shadow:inset 0 -3px 0 #c9a86a,0 0 0 3px #e8483a;transform:translateY(-4px)}
   @media (max-width:860px){.layout{grid-template-columns:1fr}.side{order:2}.log{max-height:140px}}
   @media (orientation:landscape) and (max-height:540px){
     .wrap{max-width:none;padding:6px max(10px,env(safe-area-inset-right)) 6px max(10px,env(safe-area-inset-left))}
     .top{display:none}
     .layout{grid-template-columns:auto minmax(240px,1fr);gap:10px}
-    .boardwrap{width:calc(100dvh - 14px);max-width:none}
-    .main{order:0}
+    /* board on the left, tiles and buttons beside it, so a tile can be dragged across */
+    .layout{grid-template-columns:1fr}
+    .main{display:grid;grid-template-columns:calc(100dvh - 14px) minmax(0,1fr);gap:8px 10px;align-items:start;align-content:start}
+    .main > *{grid-column:2}
+    .main > .boardwrap{grid-column:1;grid-row:1 / span 4;max-width:none}
+    .main > .sr{grid-row:1}
     .side .rackcard{order:-1}
   }
 </style>
@@ -90,9 +99,10 @@
   <div class="layout">
     <div class="main">
       <div class="scores" id="scores"></div>
-      <div class="boardwrap" id="bw"><div class="board" id="board"></div></div>
-      <div class="status" id="status"></div>
-      <div class="rackrow" id="rack"></div>
+      <div class="boardwrap" id="bw"><div class="board" id="board" role="group" aria-label="Word board"></div></div>
+      <div class="status" id="status" role="status"></div>
+      <div class="rackrow" id="rack" role="group" aria-label="Your tiles"></div>
+      <div class="sr" id="say" role="status"></div>
       <div class="actions">
         <button class="play" id="play" disabled>Play</button>
         <button id="shuffle">⤮ Shuffle</button>
@@ -117,7 +127,7 @@
     </div>
   </div>
 </div>
-<div class="ov" id="ov"><div class="modal" id="modal"></div></div>
+<div class="ov" id="ov"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Wordsmith" tabindex="-1"></div></div>
 <script src="words.js"></script>
 <script>
 'use strict';
@@ -145,7 +155,21 @@ const PREM = Array(225).fill('');
 /* ---------------------------------------------------------- save */
 const KEY = 'wordsmith-save-v1';
 let save = { names: ['Player 1', 'Player 2'], me: 0, mode: '1', level: 2, record: { ai: { 1: [0, 0], 2: [0, 0], 3: [0, 0] }, h2h: [0, 0, 0], best: 0, bestWord: '' }, game: null, zoom: false };
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign({}, save, s, { record: Object.assign({}, save.record, s.record) }); } catch (e) {}
+// Broken parts of a damaged save get their starting value, so the page always opens.
+{
+  const nums = (v, n) => Array.from({ length: n }, (_, i) => Number.isFinite((v || [])[i]) ? v[i] : 0), r = save.record;
+  save.names = [0, 1].map(i => typeof (save.names || [])[i] === 'string' ? save.names[i] : 'Player ' + (i + 1));
+  save.me = +save.me === 1 ? 1 : 0; save.mode = String(save.mode) === '2' ? '2' : '1'; if (![1, 2, 3].includes(save.level)) save.level = 2;
+  r.ai = { 1: nums((r.ai || {})[1], 2), 2: nums((r.ai || {})[2], 2), 3: nums((r.ai || {})[3], 2) }; r.h2h = nums(r.h2h, 3);
+  if (!Number.isFinite(r.best)) { r.best = 0; r.bestWord = ''; }
+}
+function goodGame(g) {
+  const letter = c => typeof c === 'string' && c in VAL;
+  return !!g && ['board', 'bag', 'players', 'log', 'last'].every(k => Array.isArray(g[k])) && g.board.length === 225 && g.board.every(c => !c || letter(c.l)) && g.bag.every(letter)
+    && (g.turn === 0 || g.turn === 1) && g.players.length === 2 && g.players.every(p => p && Number.isFinite(p.score) && Array.isArray(p.rack) && p.rack.every(t => t && letter(t.ch) && Number.isFinite(t.id)))
+    && !g.players[0].ai && !!g.players[1].ai === (save.mode === '1');
+}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
 /* ---------------------------------------------------------- game state */
@@ -282,7 +306,7 @@ function startTurn() {
   render();
   if (S.over) return;
   const p = curP();
-  if (p.ai) { setStatus('The computer is thinking…'); setTimeout(aiTurn, 350); return; }
+  if (p.ai) { setStatus('The computer is thinking…'); const g = S; setTimeout(() => { if (S === g && !S.over && curP().ai) aiTurn(); }, 350); return; } // not if a new game began
   if (save.mode === '2') showModal(`<h2>${p.name}’s turn</h2><p>Pass the device to ${p.name}. Tiles stay hidden until you’re ready.</p><button class="play" id="ready">Show my tiles</button>`, () => { $('ready').onclick = () => { hideModal(); render(); }; }, true);
 }
 function aiTurn() {
@@ -325,7 +349,7 @@ function endGame(outBy) {
   save.game = S; persist(); render(); sound('win');
   showModal(`<h2>${win === -1 ? 'It’s a tie!' : S.players[win].name + ' wins!'}</h2><p>${a.name} ${a.score} · ${b.score} ${b.name}<br>${outBy >= 0 ? S.players[outBy].name + ' used every tile.' : 'Six turns in a row with no score.'}</p><button class="play" id="again">Play again</button> <button id="look">Look at board</button>`, () => { $('again').onclick = () => { hideModal(); newGame(); }; $('look').onclick = hideModal; });
 }
-function logLine(html) { S.log.push(html); }
+function logLine(html) { S.log.push(html); $('say').textContent = html.replace(/<[^>]+>/g, ''); }
 
 /* ---------------------------------------------------------- human actions */
 function humanTurn() { return S && !S.over && !curP().ai; }
@@ -364,8 +388,8 @@ $('swap').onclick = () => {
   if (S.bag.length < 7) { setStatus('Swapping needs at least 7 tiles in the bag'); return; }
   recall();
   const p = curP(), pick = new Set();
-  showModal(`<h2>Swap tiles</h2><p>Tap the tiles to trade in. You’ll skip your turn.</p><div class="swaprack">${p.rack.map(t => `<div class="rt" data-id="${t.id}">${t.ch === '?' ? '' : t.ch}<i>${VAL[t.ch] || ''}</i></div>`).join('')}</div><button class="play" id="doswap" disabled>Swap</button> <button id="cx">Cancel</button>`, () => {
-    $('modal').querySelectorAll('.rt').forEach(el => el.onclick = () => { const id = +el.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id); el.classList.toggle('pick'); $('doswap').disabled = !pick.size; });
+  showModal(`<h2>Swap tiles</h2><p>Tap the tiles to trade in. You’ll skip your turn.</p><div class="swaprack">${p.rack.map(t => `<button class="rt" data-id="${t.id}" aria-pressed="false" aria-label="${t.ch === '?' ? 'Blank tile' : t.ch}">${t.ch === '?' ? '' : t.ch}<i>${VAL[t.ch] || ''}</i></button>`).join('')}</div><button class="play" id="doswap" disabled>Swap</button> <button id="cx">Cancel</button>`, () => {
+    $('modal').querySelectorAll('.rt').forEach(el => el.onclick = () => { const id = +el.dataset.id; pick.has(id) ? pick.delete(id) : pick.add(id); el.classList.toggle('pick'); el.setAttribute('aria-pressed', pick.has(id)); $('doswap').disabled = !pick.size; });
     $('cx').onclick = hideModal;
     $('doswap').onclick = () => {
       hideModal();
@@ -376,31 +400,34 @@ $('swap').onclick = () => {
   });
 };
 $('zoom').onclick = () => { save.zoom = !save.zoom; persist(); render(); };
-$('new').onclick = () => { if (!S || S.over || !S.log.length) return newGame(); showModal(`<h2>Start a new game?</h2><p>This game will be lost.</p><button class="play" id="yes">New game</button> <button id="no">Keep playing</button>`, () => { $('yes').onclick = () => { hideModal(); newGame(); }; $('no').onclick = hideModal; }); };
-$('mode').onchange = e => { save.mode = e.target.value; persist(); newGame(); };
+function startNew(begin) { if (!S || S.over || !S.log.length) return begin(); showModal(`<h2>Start a new game?</h2><p>This game will be lost.</p><button class="play" id="yes">New game</button> <button id="no">Keep playing</button>`, () => { $('yes').onclick = () => { hideModal(); begin(); }; $('no').onclick = hideModal; }); }
+$('new').onclick = () => startNew(newGame);
+$('mode').onchange = e => { const mode = e.target.value; startNew(() => { save.mode = mode; persist(); newGame(); }); };
 $('level').onchange = e => { save.level = +e.target.value; persist(); if (S.players[1].ai) S.players[1].name = ['', 'Easy', 'Medium', 'Hard'][save.level] + ' computer'; render(); };
 $('me').onchange = e => { save.me = +e.target.value; persist(); if (save.mode === '1') S.players[0].name = save.names[save.me]; render(); };
 
 /* drag & tap */
-let drag = null;
+let drag = null, lastDrop = 0, cursor = CENTER;
 function cellFromPoint(x, y) { const el = document.elementFromPoint(x, y); const c = el && el.closest && el.closest('.c'); return c ? +c.dataset.i : -1; }
 $('rack').addEventListener('pointerdown', e => {
-  const el = e.target.closest('.rt'); if (!el || el.classList.contains('used') || el.classList.contains('empty') || !humanTurn()) return;
-  drag = { id: +el.dataset.id, x: e.clientX, y: e.clientY, moved: false, ghost: null, el };
-  el.setPointerCapture(e.pointerId);
+  const el = e.target.closest('.rt'); if (drag || !el || el.classList.contains('used') || el.classList.contains('empty') || !humanTurn()) return;
+  drag = { pid: e.pointerId, id: +el.dataset.id, x: e.clientX, y: e.clientY, moved: false, ghost: null, el };
+  $('rack').setPointerCapture(e.pointerId); // the tile itself may be redrawn during the drag
 });
 $('rack').addEventListener('pointermove', e => {
-  if (!drag) return;
+  if (!drag || e.pointerId !== drag.pid) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+  if (!drag.moved && !curP().rack.some(x => x.id === drag.id)) { drag = null; return; }
   if (!drag.moved) { drag.moved = true; drag.ghost = document.createElement('div'); drag.ghost.className = 'ghost'; const t = curP().rack.find(x => x.id === drag.id); drag.ghost.textContent = t.ch === '?' ? '' : t.ch; document.body.append(drag.ghost); drag.el.style.opacity = '.3'; }
   drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
   document.querySelectorAll('.c.drop').forEach(c => c.classList.remove('drop'));
   const i = cellFromPoint(e.clientX, e.clientY - 30); if (i >= 0) $('board').children[i].classList.add('drop');
 });
 function endRackDrag(e) {
-  if (!drag) return; const d = drag; drag = null;
+  if (!drag || e.pointerId !== drag.pid) return; const d = drag; drag = null; lastDrop = Date.now();
   document.querySelectorAll('.c.drop').forEach(c => c.classList.remove('drop'));
   if (d.ghost) d.ghost.remove(); d.el.style.opacity = '';
+  if (e.type !== 'pointerup') { render(); return; } // interrupted, so not a drop
   if (d.moved) {
     const i = cellFromPoint(e.clientX, e.clientY - 30);
     if (i >= 0) placeTile(d.id, i);
@@ -413,22 +440,38 @@ function endRackDrag(e) {
 }
 $('rack').addEventListener('pointerup', endRackDrag);
 $('rack').addEventListener('pointercancel', endRackDrag);
+$('rack').addEventListener('lostpointercapture', endRackDrag);
+// Keyboard and screen readers: Enter or Space picks a tile, then a square.
+function toggleTile(el) { if (!el || !el.dataset.id || el.classList.contains('used') || !humanTurn()) return; const id = +el.dataset.id; selTile = selTile === id ? null : id; render(); }
+$('rack').addEventListener('click', e => { if (e.detail === 0 && Date.now() - lastDrop > 700) toggleTile(e.target.closest('.rt')); });
+$('rack').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTile(e.target.closest('.rt')); } });
+$('board').addEventListener('keydown', e => {
+  const c = e.target.closest('.c'); if (!c) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); useCell(+c.dataset.i); return; }
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!step) return;
+  e.preventDefault();
+  const x = c.dataset.i % 15 + step[0], y = Math.floor(c.dataset.i / 15) + step[1]; if (x < 0 || x > 14 || y < 0 || y > 14) return;
+  c.tabIndex = -1; cursor = y * 15 + x; const next = $('board').children[cursor]; next.tabIndex = 0; next.focus();
+});
 $('board').addEventListener('click', e => {
-  const c = e.target.closest('.c'); if (!c || !humanTurn()) return;
-  const i = +c.dataset.i, pk = pending.findIndex(p => p.i === i);
+  const c = e.target.closest('.c'); if (c) useCell(+c.dataset.i);
+});
+function useCell(i) {
+  if (!humanTurn()) return;
+  cursor = i; const pk = pending.findIndex(p => p.i === i);
   if (pk >= 0) { pending.splice(pk, 1); render(); return; }
   if (selTile != null) placeTile(selTile, i);
-});
+}
 
 /* ---------------------------------------------------------- rendering */
-function setStatus(t) { $('status').textContent = t; }
+function setStatus(t) { if (!WORDS.length) t = 'The word list failed to load. Reopen the page once while online.'; if ($('status').textContent !== t) $('status').textContent = t; }
 function render() {
   if (!S) return;
   const hidden = save.mode === '2' && $('ov').classList.contains('show') && $('ready');
   const a = pending.length ? analyze(S.board, placedForAnalysis()) : null;
   const badCells = new Set(a && a.bad ? a.bad.flatMap(b => b.cells) : []);
   // board
-  const board = $('board'); board.innerHTML = '';
+  const board = $('board'), onBoard = board.contains(document.activeElement); board.innerHTML = '';
   $('bw').classList.toggle('zoom', !!save.zoom);
   for (let i = 0; i < 225; i++) {
     const c = document.createElement('div'); c.className = 'c'; c.dataset.i = i;
@@ -440,17 +483,22 @@ function render() {
       el.className = 't' + (blank ? ' blank' : '') + (pd ? ' new' : '') + (badCells.has(i) ? ' bad' : '') + (!pd && S.last.includes(i) ? ' last' : '');
       el.innerHTML = `${l}<i>${blank ? '' : VAL[l]}</i>`; c.append(el);
     }
+    const what = t ? `${t.l}${t.blank ? ' (blank)' : ''}` : pd ? `${pd.l}, just placed` : i === CENTER ? 'star' : { tw: 'triple word', dw: 'double word', tl: 'triple letter', dl: 'double letter' }[pm] || 'empty';
+    c.tabIndex = i === cursor ? 0 : -1; c.setAttribute('role', 'button'); c.setAttribute('aria-label', `Row ${Math.floor(i / 15) + 1}, column ${i % 15 + 1}, ${what}`);
     board.append(c);
+    if (onBoard && i === cursor) c.focus({ preventScroll: true });
   }
   // rack (hidden between pass-and-play turns)
-  const rack = $('rack'); rack.innerHTML = '';
+  const rack = $('rack'), at = [...rack.children].indexOf(document.activeElement); rack.innerHTML = '';
   const showP = save.mode === '1' ? S.players[0] : curP();
   const usedIds = new Set(pending.map(p => p.id));
   for (let k = 0; k < 7; k++) {
     const t = showP.rack[k], el = document.createElement('div');
     if (!t || hidden) { el.className = 'rt empty'; }
-    else { el.className = 'rt' + (usedIds.has(t.id) ? ' used' : '') + (selTile === t.id ? ' sel' : ''); el.dataset.id = t.id; el.innerHTML = `${t.ch === '?' ? '' : t.ch}<i>${t.ch === '?' ? '' : VAL[t.ch]}</i>`; }
+    else { el.className = 'rt' + (usedIds.has(t.id) ? ' used' : '') + (selTile === t.id ? ' sel' : ''); el.dataset.id = t.id; el.innerHTML = `${t.ch === '?' ? '' : t.ch}<i>${t.ch === '?' ? '' : VAL[t.ch]}</i>`;
+      el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-pressed', selTile === t.id); el.setAttribute('aria-label', (t.ch === '?' ? 'Blank tile' : `${t.ch}, ${VAL[t.ch]} point${VAL[t.ch] === 1 ? '' : 's'}`) + (usedIds.has(t.id) ? ', on the board' : '')); }
     rack.append(el);
+    if (k === at && el.dataset.id) el.focus({ preventScroll: true });
   }
   // scores
   $('scores').innerHTML = S.players.map((p, i) => `<div class="pl p${i} ${!S.over && S.turn === i ? 'turn' : ''}"><span class="nm">${p.name}</span><span class="sc">${p.score}</span></div>`).join('');
@@ -472,8 +520,9 @@ function render() {
   const r = save.record;
   $('record').innerHTML = `Vs computer — Easy ${r.ai[1][0]}–${r.ai[1][1]}, Medium ${r.ai[2][0]}–${r.ai[2][1]}, Hard ${r.ai[3][0]}–${r.ai[3][1]}<br>${save.names[0]} vs ${save.names[1]}: ${r.h2h[0]}–${r.h2h[1]}${r.h2h[2] ? ` (${r.h2h[2]} ties)` : ''}${r.best ? `<br>Best move: ${r.bestWord} for ${r.best}` : ''}`;
 }
-function showModal(html, wire, sticky) { $('modal').innerHTML = html; $('ov').classList.add('show'); $('ov').dataset.sticky = sticky ? '1' : ''; if (wire) wire(); render(); }
-function hideModal() { $('ov').classList.remove('show'); render(); }
+let back = null;
+function showModal(html, wire, sticky) { if (!$('ov').classList.contains('show')) back = document.activeElement; $('modal').innerHTML = html; $('ov').classList.add('show'); $('ov').dataset.sticky = sticky ? '1' : ''; if (wire) wire(); $('modal').focus(); render(); }
+function hideModal() { $('ov').classList.remove('show'); const el = back && back.isConnected ? back : $('board').children[cursor]; if (el) el.focus({ preventScroll: true }); render(); }
 $('ov').addEventListener('click', e => { if (e.target === $('ov') && !$('ov').dataset.sticky) hideModal(); });
 
 /* ---------------------------------------------------------- sound */
@@ -489,8 +538,7 @@ function sound(kind) {
 }
 
 /* ---------------------------------------------------------- start */
-if (!WORDS.length) setStatus('Word list failed to load.');
-if (save.game && save.game.players) { S = save.game; uid = 1 + Math.max(0, ...S.players.flatMap(p => p.rack.map(t => t.id))); render(); if (S.over) render(); else startTurn(); }
+if (goodGame(save.game)) { S = save.game; uid = 1 + Math.max(0, ...S.players.flatMap(p => p.rack.map(t => t.id))); render(); if (S.over) render(); else startTurn(); }
 else newGame();
 window.__ws = { get S() { return S; }, analyze, findMoves, isWord, isPrefix, placeTile, get pending() { return pending; }, PREM, save: () => save };
 </script>

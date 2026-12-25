@@ -1,5 +1,5 @@
 """Static release checks. Run from the repo root: python3 tests/check_offline.py"""
-import os, re
+import json, os, re, subprocess
 
 sw = open('sw.js').read()
 files = set(re.findall(r"'([^']+)'", sw.split('FILES = [')[1].split('];')[0]))
@@ -22,4 +22,23 @@ for page in pages:
 
 on_disk = {f for f in os.listdir('.') if f.endswith('.html')}
 assert on_disk <= files, f'not available offline: {on_disk - files}'
+# Home Screen icons open start_url, so that exact address must work offline too.
+for manifest in (f for f in files if f.endswith('.webmanifest')):
+    start = json.load(open(manifest))['start_url']
+    path = os.path.normpath(os.path.join(os.path.dirname(manifest), start)) + ('/' if start.endswith('/') else '')
+    assert path in files, f'{manifest} opens {path}, which sw.js does not cache'
+
+# The iPhone app copies files by type.
+project = open('ios/FlightArcade.xcodeproj/project.pbxproj').read()
+for ext in {os.path.splitext(f)[1] for f in files if '/' not in f and '.' in f and f != './'}:
+    assert f"--include='*{ext}'" in project, f'the iPhone app leaves out *{ext} files'
+
+# Phones only fetch changed files when VERSION changes.
+git = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True)
+live = git('show', 'origin/main:sw.js')
+if live.returncode == 0:
+    version = lambda text: re.search(r"VERSION = '([^']+)'", text)[1]
+    changed = set(git('diff', '--name-only', 'origin/main').stdout.split()) & files
+    assert not changed or version(sw) != version(live.stdout), f'bump VERSION in sw.js: {sorted(changed)} changed'
+
 print(f'{len(files)} offline files, {len(pages)} pages: OK')

@@ -132,7 +132,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Copy the arcade's HTML games (one folder up) into the app bundle.\nSRC=\"${SRCROOT}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web\"\nmkdir -p \"$DEST\"\nrsync -a --delete --include='wildward/***' --include='*.html' --include='*.js' --include='*.png' --include='*.webmanifest' --exclude='*' \"$SRC/\" \"$DEST/\"\n";
+			shellScript = "# Copy the arcade's HTML games (one folder up) into the app bundle.\nSRC=\"${SRCROOT}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web\"\nmkdir -p \"$DEST\"\nrsync -a --delete --include='wildward/***' --include='*.html' --include='*.js' --include='*.css' --include='*.png' --include='*.webmanifest' --exclude='*' \"$SRC/\" \"$DEST/\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

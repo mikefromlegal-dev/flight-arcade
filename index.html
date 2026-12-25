@@ -7,13 +7,15 @@
 <style>
   :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550}
   *{box-sizing:border-box}
+  /* On phones, follow the system text size setting. */
+  @media (pointer:coarse){@supports (font:-apple-system-body){html{font:-apple-system-body}}}
   body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif}
   .wrap{max-width:640px;margin:0 auto;padding:32px 16px;display:flex;flex-direction:column;gap:14px}
-  h1{margin:0;font-size:30px} p{margin:0;color:var(--muted)}
+  h1{margin:0;font-size:1.875rem} p{margin:0;color:var(--muted)}
   a.g{display:block;background:var(--panel);border-radius:16px;padding:18px 20px;color:inherit;text-decoration:none;border:1px solid var(--line);transition:transform .15s,border-color .15s}
   a.g:hover{transform:translateY(-2px);border-color:#4a5a80}
-  a.g b{font-size:19px} a.g span{display:block;color:var(--muted);font-size:14px;margin-top:4px;line-height:1.45}
-  .tag{float:right;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+  a.g b{font-size:1.1875rem} a.g span{display:block;color:var(--muted);font-size:.875rem;margin-top:4px;line-height:1.45}
+  .tag{float:right;font-size:.75rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
   .wrap{padding-top:max(32px,env(safe-area-inset-top))}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -23,11 +25,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Arcade">
 <meta name="theme-color" content="#0f1420">
-<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // When an update takes over while this menu is open, show the new menu at once.
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {once: true});
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}</script>
 <link rel="stylesheet" href="accessibility.css">
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <h1>✈︎ Flight Arcade</h1>
   <p>Fifteen games for one or two players. No Wi-Fi needed, and progress saves on this device.</p>
   <a class="g" href="cloud-orchard.html"><span class="tag">1–2 players</span><b>Cloud Orchard</b><span>Plot a route through a floating orchard. Alternate fruit varieties for bonus points, solo or head to head.</span></a>
@@ -45,6 +51,6 @@
   <a class="g" href="maze.html"><span class="tag">1–2 players</span><b>Maze Race</b><span>Race to the gate on one keyboard. Every maze cleared levels up to a bigger one, and your progress is saved.</span></a>
   <a class="g" href="wildward/index.html#island"><span class="tag">1 player</span><b>Lantern Island</b><span>Wildward Games: find the missing lighthouse key on a little island full of friendly locals and secrets.</span></a>
   <a class="g" href="wildward/index.html#meadow"><span class="tag">1 player</span><b>Meadow Pals</b><span>Wildward Games: wander the tall grass, befriend wild Pals in turn-based encounters and fill your field journal.</span></a>
-</div>
+</main>
 </body>
 </html>

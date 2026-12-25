@@ -117,7 +117,9 @@ CASES = {
      T.wait(400); T.fire($('choices').kids[0],'click');
      T.wait(400); T.fire($('buttons').kids[0],'click');
    }
-   eq(shown.size,26,'full deck without repeats');'''),
+   eq(shown.size,26,'full deck without repeats');
+   eq(document.activeElement.id,'finalscore','results reached');
+   eq(T.saved('know-us-save-v1').played,1,'completed round counted once');'''),
  # Cloud Orchard
  'cloud_damaged_save': ('cloud-orchard', {'cloud-orchard-save-v1': '{"mode":"2","levels":null,"names":7,"best":null,"flights":[3]}'}, '''
    T.click('east'); ok(/Player 1 · 1 points/.test(T.text('status')), 'plays: ' + T.text('status')); ok(/3 flights/.test(T.text('stats')), 'good values kept');'''),

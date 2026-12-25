@@ -12,3 +12,16 @@ CASES['a cancelled drag places nothing'] = { run() { rack('CATSEEN'); const t = 
 CASES['a second finger leaves no tile hanging'] = { run() { rack('CATSEEN'); const r = $id('rack'); fire(r.children[0], 'pointerdown'); fire(r, 'pointermove', { clientX: 90 }); fire(r.children[1], 'pointerdown', { pointerId: 2 }); fire(r, 'pointerup', { pointerId: 2 }); fire(r, 'pointerup'); eq(document.querySelectorAll('.ghost').length, 0, 'tiles hanging'); } };
 CASES['a zoomed board can be scrolled with a finger'] = { run() { ok(/\.zoom \.board\{[^}]*touch-action:pan-x pan-y/.test(HTML), 'touch-action'); } };
 CASES['keyboard play, names and announcements'] = { run() { rack('CATSEEN'); [0, 1, 2].forEach(k => { press('Enter', $id('rack').children[k]); const c = $id('board').children[112 + k]; c.focus(); press('Enter', c); }); eq($id('play').textContent, 'Play · 12', 'score'); eq(document.activeElement.getAttribute('aria-label'), 'Row 8, column 10, T, just placed', 'focus'); click($id('play')); ok(/played CAT/.test($id('say').textContent), 'announced'); } };
+
+CASES['accessible: resume interrupted audio on the next sound'] = { run() {
+  let resumed = 0, made = 0;
+  window.AudioContext = class {
+    constructor() { made++; this.state = 'running'; }
+    resume() { resumed++; this.state = 'running'; return Promise.resolve(); }
+  };
+  sound('move'); leaveApp();
+  AC.state = 'interrupted'; sound('move');
+  AC.state = 'suspended'; sound('move');
+  sound('move');
+  eq([made, resumed], [1, 2], 'reuse and resume');
+} };

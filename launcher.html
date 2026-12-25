@@ -42,6 +42,9 @@
     .touch > *, .pads > *{pointer-events:auto}
     .touch button, .pads button{opacity:.8}
   }
+  .rename{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rename button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:5px;cursor:pointer;overflow-wrap:anywhere}
+  .card{min-width:0;overflow-wrap:anywhere}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -61,11 +64,15 @@
     <button class="card p1 sel" data-p="0"><b id="pn0">Player 1</b><span class="k" id="pk0"></span></button>
     <button class="card p2" data-p="1"><b id="pn1">Player 2</b><span class="k" id="pk1"></span></button>
   </div>
+  <div class="rename">
+    <button type="button" id="rename0">Rename Player 1</button>
+    <button type="button" id="rename1">Rename Player 2</button>
+  </div>
   <div style="display:flex;justify-content:center"><select id="mode" aria-label="Players" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;min-height:44px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
-  <canvas tabindex="0" id="cv" width="1000" height="500" role="img" aria-label="Baggage Blitz game screen"></canvas>
+  <canvas tabindex="0" id="cv" width="1000" height="500" role="img" aria-label="Baggage Blitz game screen" aria-describedby="play-help"></canvas>
   <div class="sr" id="say" role="status"></div>
   <div class="levels" id="levels"></div>
-  <div class="help">Drag back from the launcher and let go to fling a bag. Knock out every gremlin hiding in the crate towers.<br>
+  <div id="play-help" class="help">↑ ↓ aim higher or lower · ← → change power · Space or Enter fires or continues.<br>Drag back from the launcher and let go to fling a bag. Knock out every gremlin hiding in the crate towers.<br>
   Wood crates break easily, steel ones don't. Leftover bags earn bonus points. Stars and unlocked levels save per player · R restarts.</div>
 </div>
 <script>
@@ -119,6 +126,7 @@
   function loadLevel(i){
     levelIdx = i; const L = LV[i];
     bodies = L.parts.map(p => mk(...p));
+    keyboardAim = false; dragId = null; angle = 30; power = 90;
     bagsLeft = L.bags; score = 0; bag = null; drag = null; state = 'aim'; settleT = 0; popups = []; trail = [];
     for (let k = 0; k < 90; k++) step(1/120, true); // settle the towers before play
     bodies.forEach(b => { b.vx = b.vy = 0; b.hp = HP[b.type]; });
@@ -210,11 +218,16 @@
   }
 
   // ---------- launching ----------
+  let angle = 30, power = 90, keyboardAim = false;
+  function keyboardPull(){
+    const length = MAXPULL * power / 100, radians = angle * Math.PI / 180;
+    return {dx: -length * Math.cos(radians), dy: length * Math.sin(radians)};
+  }
   const MAXPULL = 110, POWER = 7.8;
   function pos(e){ const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height}; }
   cv.addEventListener('pointerdown', e => {
     if (state !== 'aim') { if (state === 'done') next(); return; }
-    const p = pos(e); if (Math.hypot(p.x - SLING.x, p.y - SLING.y) < 90 && !drag){ drag = p; dragId = e.pointerId; cv.setPointerCapture(e.pointerId); }
+    const p = pos(e); if (Math.hypot(p.x - SLING.x, p.y - SLING.y) < 90 && !drag){ keyboardAim = false; drag = p; dragId = e.pointerId; cv.setPointerCapture(e.pointerId); }
   });
   cv.addEventListener('pointermove', e => { if (drag && e.pointerId === dragId) drag = pos(e); });
   const cancelDrag = () => { drag = dragId = null; };
@@ -222,11 +235,14 @@
   addEventListener('blur', cancelDrag);
   cv.addEventListener('pointerup', e => {
     if (!drag || (dragId !== null && e.pointerId !== dragId)) return;
-    const v = pull(); cancelDrag();
+    const v = pull(); cancelDrag(); launch(v);
+  });
+  function launch(v){
     if (Math.hypot(v.dx, v.dy) < 15) return;
     bag = {x: SLING.x + v.dx, y: SLING.y + v.dy, r: 16, vx: -v.dx * POWER, vy: -v.dy * POWER, inv: 1/5, flying: true, hp: 1e9, alive: true, type: 'bag'};
     bagsLeft--; state = 'fly'; settleT = 0; trail = [];
-  });
+    say('Bag launched. ' + bagsLeft + ' left.');
+  }
   function pull(){ let dx = drag.x - SLING.x, dy = drag.y - SLING.y; const d = Math.hypot(dx, dy);
     if (d > MAXPULL){ dx *= MAXPULL / d; dy *= MAXPULL / d; } return {dx, dy}; }
 
@@ -248,7 +264,7 @@
         bag.flying = false;
         if (!gremlinsLeft()) finish(true);
         else if (bagsLeft <= 0) finish(false);
-        else { state = 'aim'; bag = null; }
+        else { state = 'aim'; bag = null; say(gremlinsLeft() + ' gremlins remaining. Ready to aim.'); }
       }
     } else if (state === 'aim' && !gremlinsLeft()){ cancelDrag(); finish(true); } // the last one was hit by late rubble
   }
@@ -290,9 +306,9 @@
     ctx.fillStyle = '#222'; [SLING.x - 26, SLING.x + 26].forEach(x => { ctx.beginPath(); ctx.arc(x, 438, 10, 0, 7); ctx.fill(); });
     ctx.fillStyle = '#6b7690'; ctx.fillRect(SLING.x - 26, SLING.y - 10, 8, 52); ctx.fillRect(SLING.x + 18, SLING.y - 10, 8, 52);
     let loaded = null;
-    if (state === 'aim' && bagsLeft > 0){ const v = drag ? pull() : {dx: 0, dy: 0}; loaded = {x: SLING.x + v.dx, y: SLING.y + v.dy};
+    if (state === 'aim' && bagsLeft > 0){ const v = drag ? pull() : keyboardAim ? keyboardPull() : {dx: 0, dy: 0}; loaded = {x: SLING.x + v.dx, y: SLING.y + v.dy};
       ctx.strokeStyle = '#ff5c8a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(SLING.x - 22, SLING.y - 8); ctx.lineTo(loaded.x, loaded.y); ctx.lineTo(SLING.x + 22, SLING.y - 8); ctx.stroke();
-      if (drag){ // aiming dots
+      if (drag || keyboardAim){ // aiming dots
         ctx.fillStyle = 'rgba(255,255,255,.5)'; let x = loaded.x, y = loaded.y, vx = -v.dx*POWER, vy = -v.dy*POWER;
         for (let i = 0; i < 22; i++){ for (let k = 0; k < 4; k++){ vy += 900*0.012; x += vx*0.012; y += vy*0.012; } ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); }
       }
@@ -341,7 +357,7 @@
       ctx.font = '34px sans-serif'; ctx.fillStyle = '#ffd24a';
       ctx.fillText(resultMsg.won ? '★'.repeat(resultMsg.stars) + '☆'.repeat(3 - resultMsg.stars) : '', W/2, 236);
       ctx.fillStyle = '#8a94a8'; ctx.font = '16px -apple-system,Segoe UI,sans-serif';
-      ctx.fillText(resultMsg.won ? `Score ${resultMsg.score} · tap for ${levelIdx + 1 < LV.length ? 'next level' : 'a replay'}` : 'Tap to try again', W/2, 282);
+      ctx.fillText(resultMsg.won ? `Score ${resultMsg.score} · tap or press Enter for ${levelIdx + 1 < LV.length ? 'next level' : 'a replay'}` : 'Tap or press Enter to try again', W/2, 282);
     }
   }
   function drawBag(x, y, rot){
@@ -360,6 +376,7 @@
     save.players.forEach((p, i) => {
       const st = Object.values(p.stars).reduce((a, b) => a + b, 0);
       document.getElementById('pn'+i).textContent = p.name;
+      document.getElementById('rename'+i).setAttribute('aria-label', 'Rename Player ' + (i+1) + ', ' + p.name);
       document.getElementById('pk'+i).textContent = `★ ${st} / ${LV.length*3} stars · level ${p.unlocked} unlocked`;
       document.querySelector(`.card[data-p="${i}"]`).classList.toggle('sel', i === save.active);
       document.querySelector(`.card[data-p="${i}"]`).setAttribute('aria-pressed', i === save.active);
@@ -372,11 +389,32 @@
   }
   document.querySelectorAll('.card').forEach(c => {
     c.onclick = () => { save.active = +c.dataset.p; persist(); loadLevel(Math.min(P().unlocked, LV.length) - 1); };
-    c.ondblclick = () => { const n = prompt('Name?', P().name); if (n && n.trim()){ P().name = n.trim().slice(0,14); persist(); ui(); } };
+    const i = +c.dataset.p;
+    c.ondblclick = document.getElementById('rename'+i).onclick = () => {
+      const player = save.players[i], n = prompt('Name?', player.name);
+      if (n && n.trim()){ player.name = n.trim().slice(0,14); persist(); ui(); }
+    };
   });
   addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea,button,a,[contenteditable]')) return;
-    if (e.code === 'KeyR') loadLevel(levelIdx); });
+    if (e.code === 'KeyR') return loadLevel(levelIdx);
+    if (drag || state === 'fly') return;
+    if (e.code === 'Space' || e.code === 'Enter'){
+      e.preventDefault();
+      if (!e.repeat) state === 'done' ? next() : launch(keyboardPull());
+      return;
+    }
+    if (state !== 'aim') return;
+    switch (e.code){
+      case 'ArrowUp': angle = Math.min(90, angle + 2); break;
+      case 'ArrowDown': angle = Math.max(-30, angle - 2); break;
+      case 'ArrowRight': power = Math.min(100, power + 5); break;
+      case 'ArrowLeft': power = Math.max(15, power - 5); break;
+      default: return;
+    }
+    e.preventDefault(); keyboardAim = true;
+    say('Aim ' + angle + ' degrees, power ' + power + '%. ' + bagsLeft + ' bags left.');
+  });
   document.getElementById('mode').value = save.mode;
   document.getElementById('mode').onchange = e => { save.mode = e.target.value; save.active = 0; save.players.forEach(p => delete p.cur); persist(); loadLevel(Math.min(P().unlocked, LV.length) - 1); };
 

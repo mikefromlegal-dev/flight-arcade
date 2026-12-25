@@ -7,3 +7,16 @@ CASES['choosing a player during the hand-over keeps that player'] = { run() { ch
 CASES['a checkpoint never puts the player on spikes or into a bunny'] = { run() { const bad = []; for (let n = 1; n <= 60; n++) { __plat.save().players[0].level = n; __plat.save().players[0].max = 99; __plat.loadLevel(); __plat.pl.x = __plat.goalX - 40; __plat.pl.y = 0; run(.02); __plat.pl.y = 9999; run(1.1); if (__plat.pl.dead) { bad.push(n); continue; } run(.3); if (__plat.pl.dead) bad.push(n); } eq(bad, [], 'levels with an instant fall'); } };
 CASES['leaving the app lets go of the buttons'] = { run() { run(.3); fire($id('tr'), 'pointerdown'); run(.2); leaveApp(); run(.5); const x = __plat.pl.x; run(.2); eq(__plat.pl.x, x, 'position'); } };
 CASES['progress is announced and buttons have names'] = { run() { finish(); ok(/complete/.test($id('say') && $id('say').textContent), 'announced'); ok(document.querySelectorAll('.touch button').every(b => b.getAttribute('aria-label')), 'names'); } };
+
+CASES['accessible: rename the other player without switching'] = { run() {
+  const edit = $id('rename1');
+  ok(edit && edit.tagName === 'BUTTON' && edit.tabIndex === 0, 'focusable rename');
+  ok(/rename/i.test(edit.textContent) && /Player 2/.test(edit.getAttribute('aria-label')), 'named');
+  ENV.prompt = '  Sky  ';
+  edit.focus(); click(edit, { detail: 0 });
+  const saved = JSON.parse(ENV.store[SAVE]);
+  eq(saved.names || saved.players.map(p => p.name), ['Player 1', 'Sky'], 'renamed only second player');
+  ok(!saved.active && /Sky/.test(edit.getAttribute('aria-label')), 'selection and accessible name');
+  ENV.prompt = null; click(edit);
+  eq(JSON.parse(ENV.store[SAVE]), saved, 'cancel');
+} };

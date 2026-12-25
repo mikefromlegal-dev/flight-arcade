@@ -530,6 +530,7 @@ let AC = null;
 function sound(kind) {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state !== 'running') AC.resume().catch(() => {});
     const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
     o.type = 'triangle'; o.frequency.setValueAtTime(kind === 'win' ? 660 : kind === 'play' ? 520 : 300, t); o.frequency.exponentialRampToValueAtTime(kind === 'win' ? 990 : kind === 'play' ? 780 : 260, t + .1);
     g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + (kind === 'win' ? .4 : .12));

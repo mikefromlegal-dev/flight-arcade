@@ -47,6 +47,9 @@
     .touch > *, .pads > *{pointer-events:auto}
     .touch button, .pads button{opacity:.8}
   }
+  .rename{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rename button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:5px;cursor:pointer;overflow-wrap:anywhere}
+  .card{min-width:0;overflow-wrap:anywhere}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -65,6 +68,10 @@
   <div class="scores">
     <div class="card p1"><b id="n1">Player 1</b><div class="k" id="k1"></div></div>
     <div class="card p2"><b id="n2">Player 2</b><div class="k" id="k2"></div></div>
+  </div>
+  <div class="rename">
+    <button type="button" id="rename0">Rename Player 1</button>
+    <button type="button" id="rename1">Rename Player 2</button>
   </div>
   <canvas tabindex="0" id="cv" width="600" height="680" role="img" aria-label="Gantry Climb game screen"></canvas>
   <div class="sr" id="say" role="status"></div>
@@ -370,6 +377,7 @@
 
   // ---------- UI ----------
   function ui(){
+    save.names.forEach((name,i) => $('rename'+i).setAttribute('aria-label', 'Rename Player ' + (i+1) + ', ' + name));
     $('n1').textContent = save.names[0]; $('n2').textContent = save.names[1];
     for (let i = 0; i < 2; i++) $('k' + (i+1)).textContent = `Best ${save.best[i]} · level ${save.bestLevel[i]} · ${save.raceWins[i]} race wins`;
     $('mode').value = save.mode; $('who').value = save.who; $('who').style.display = save.mode === '1' ? '' : 'none';
@@ -381,7 +389,7 @@
   $('mode').onchange = () => { save.mode = $('mode').value; persist(); newRun(); };
   $('who').onchange = () => { save.who = +$('who').value; persist(); newRun(); };
   $('restart').onclick = newRun;
-  [$('n1'), $('n2')].forEach((el, i) => el.ondblclick = () => { const n = prompt('Name?', save.names[i]); if (n && n.trim()){ save.names[i] = n.trim().replace(/[<>&]/g, '').slice(0,14) || save.names[i]; persist(); ui(); } });
+  [$('n1'), $('n2')].forEach((el, i) => el.ondblclick = $('rename'+i).onclick = () => { const n = prompt('Name?', save.names[i]); if (n && n.trim()){ save.names[i] = n.trim().replace(/[<>&]/g, '').slice(0,14) || save.names[i]; persist(); ui(); } });
 
   newRun(); requestAnimationFrame(loop);
   window.__gc = {get players(){return players}, get boxes(){return boxes}, get state(){return state}, get level(){return level}, keys, LADDERS, G, newRun, save:()=>save};

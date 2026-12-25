@@ -21,3 +21,29 @@ CASES['a cancelled drag is not a move'] = { store: { [SAVE]: { mode: '2' } }, ru
 CASES['a second finger leaves no piece hanging'] = { store: { [SAVE]: { mode: '2' } }, run() { down('e2'); fire($id('board'), 'pointermove', { clientX: 90 }); down('d2', { pointerId: 2 }); up('d2', { pointerId: 2 }); up('e4'); eq([document.querySelectorAll('.drag').length, __chess.G.moves.length], [0, 1], 'pieces hanging, moves'); } };
 CASES['guard: tap to move'] = { store: { [SAVE]: { mode: '2' } }, run() { tap('e2'); tap('e4'); eq(__chess.G.sans, ['e4'], 'moves'); } };
 CASES['keyboard play, names and announcements'] = { store: { [SAVE]: { mode: '2' } }, run() { let c = $id('board').querySelector(`[data-s="${sq('e1')}"]`); c.focus(); eq(c.getAttribute('aria-label'), 'e1, white king', 'name'); press('ArrowUp', document.activeElement); press('Enter', document.activeElement); press('ArrowUp', document.activeElement); press('ArrowUp', document.activeElement); press('Enter', document.activeElement); eq(__chess.G.sans, ['e4'], 'moves'); ok(/pawn e2 to e4/.test($id('say').textContent), 'announced'); eq(document.activeElement.dataset.s, String(sq('e4')), 'focus'); } };
+
+CASES['accessible: rename the other player without switching'] = { run() {
+  const edit = $id('rename1');
+  ok(edit && edit.tagName === 'BUTTON' && edit.tabIndex === 0, 'focusable rename');
+  ok(/rename/i.test(edit.textContent) && /Player 2/.test(edit.getAttribute('aria-label')), 'named');
+  ENV.prompt = '  Sky  ';
+  edit.focus(); click(edit, { detail: 0 });
+  const saved = JSON.parse(ENV.store[SAVE]);
+  eq(saved.names || saved.players.map(p => p.name), ['Player 1', 'Sky'], 'renamed only second player');
+  ok(!saved.active && /Sky/.test(edit.getAttribute('aria-label')), 'selection and accessible name');
+  ENV.prompt = null; click(edit);
+  eq(JSON.parse(ENV.store[SAVE]), saved, 'cancel');
+} };
+
+CASES['accessible: resume interrupted audio on the next sound'] = { run() {
+  let resumed = 0, made = 0;
+  window.AudioContext = class {
+    constructor() { made++; this.state = 'running'; }
+    resume() { resumed++; this.state = 'running'; return Promise.resolve(); }
+  };
+  sound('move'); leaveApp();
+  AC.state = 'interrupted'; sound('move');
+  AC.state = 'suspended'; sound('move');
+  sound('move');
+  eq([made, resumed], [1, 2], 'reuse and resume');
+} };

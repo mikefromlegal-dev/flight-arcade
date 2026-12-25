@@ -81,6 +81,9 @@
     .moves{max-height:110px}
     .side{order:0}
   }
+  .rename{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rename button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:5px;cursor:pointer;overflow-wrap:anywhere}
+  .card{min-width:0;overflow-wrap:anywhere}
 </style>
 <link rel="stylesheet" href="accessibility.css">
 </head>
@@ -113,6 +116,10 @@
           <option value="4">Level 4 · Strong</option><option value="5">Level 5 · Expert</option><option value="6">Level 6 · Master</option></select></label>
         <label id="colrow">You play <select id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
         <label id="who">Player <select id="me"><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
+        <div class="rename">
+          <button type="button" id="rename0">Rename Player 1</button>
+          <button type="button" id="rename1">Rename Player 2</button>
+        </div>
         <label id="fliprow"><span>Turn board each move</span><input type="checkbox" id="autoflip"></label>
       </div>
       <div class="card"><h3>Moves</h3><div class="moves" id="moves"></div></div>
@@ -509,6 +516,7 @@ function render() {
   $('mode').value = save.mode; $('level').value = save.level; $('color').value = save.color; $('me').value = save.me; $('autoflip').checked = save.autoflip;
   $('lvlrow').style.display = $('colrow').style.display = $('who').style.display = save.mode === '1' ? '' : 'none';
   $('fliprow').style.display = save.mode === '2' ? '' : 'none';
+  save.names.forEach((name,i) => $('rename'+i).setAttribute('aria-label', 'Rename Player ' + (i+1) + ', ' + name));
   $('me').options[0].text = save.names[0]; $('me').options[1].text = save.names[1];
   $('hint').disabled = G.over || thinking; $('undo').disabled = !G.moves.length || thinking;
   stats();
@@ -627,9 +635,14 @@ $('level').onchange = e => { save.level = +e.target.value; persist(); if (!G.mov
 $('color').onchange = e => { if (!mayReplace()) return render(); save.color = e.target.value; persist(); newGame(); };
 $('me').onchange = e => { save.me = +e.target.value; persist(); render(); };
 $('autoflip').onchange = e => { save.autoflip = e.target.checked; persist(); flipped = save.autoflip && cur().t === 'b'; render(); };
+function renamePlayer(i) {
+  const n = prompt('Name?', save.names[i]);
+  if (n && n.trim()) { save.names[i] = n.trim().replace(/[<>&]/g, '').slice(0, 14) || save.names[i]; persist(); render(); }
+}
+save.names.forEach((_, i) => $('rename'+i).onclick = () => renamePlayer(i));
 document.querySelectorAll('.player .name').forEach(el => el.ondblclick = () => {
   const i = save.mode === '2' ? (el.closest('.player').id === 'pbot') === !flipped ? 0 : 1 : save.me;
-  const n = prompt('Name?', save.names[i]); if (n && n.trim()) { save.names[i] = n.trim().replace(/[<>&]/g, '').slice(0, 14) || save.names[i]; persist(); render(); }
+  renamePlayer(i);
 });
 
 /* ---------- sound ---------- */
@@ -637,6 +650,7 @@ let AC = null;
 function sound(kind) {
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state !== 'running') AC.resume().catch(() => {});
     const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
     f.type = 'lowpass'; f.frequency.value = kind === 'cap' ? 900 : 1400;
     o.type = 'triangle'; o.frequency.setValueAtTime(kind === 'win' ? 660 : kind === 'cap' ? 180 : 240, t); o.frequency.exponentialRampToValueAtTime(kind === 'win' ? 990 : 90, t + .09);

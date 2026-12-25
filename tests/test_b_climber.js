@@ -6,3 +6,16 @@ CASES['a new run is not restarted by the old level change'] = { run() { win(); e
 CASES['a best score is saved in the middle of a level'] = { run() { Math.random = () => .9; const p = __gc.players[0]; run(1.6); let box; for (let i = 0; i < 40 && !p.score; i++) { box = __gc.boxes[0]; if (box) { p.air = true; p.vy = 0; p.x = box.x; p.y = box.y - 45; } run(.05); } ok(p.score >= 100, 'jumped a box'); leaveApp(); eq(JSON.parse(ENV.store[SAVE]).best[0] >= 100, true, 'saved'); } };
 CASES['leaving the app lets go of the buttons'] = { run() { fire(document.querySelector('[data-k=right]'), 'pointerdown'); run(.3); leaveApp(); const x = __gc.players[0].x; run(.3); eq(__gc.players[0].x, x, 'position'); } };
 CASES['game over is announced and buttons have names'] = { run() { __gc.players[0].lives = 1; __gc.players[0].inv = 0; __gc.players[0].y = 9999; __gc.players[0].air = true; run(1.5); eq(__gc.state, 'over', 'state'); ok(/Game over/.test($id('say') && $id('say').textContent), 'announced'); ok(document.querySelectorAll('.dpad button').every(b => b.getAttribute('aria-label')), 'names'); } };
+
+CASES['accessible: rename the other player without switching'] = { run() {
+  const edit = $id('rename1');
+  ok(edit && edit.tagName === 'BUTTON' && edit.tabIndex === 0, 'focusable rename');
+  ok(/rename/i.test(edit.textContent) && /Player 2/.test(edit.getAttribute('aria-label')), 'named');
+  ENV.prompt = '  Sky  ';
+  edit.focus(); click(edit, { detail: 0 });
+  const saved = JSON.parse(ENV.store[SAVE]);
+  eq(saved.names || saved.players.map(p => p.name), ['Player 1', 'Sky'], 'renamed only second player');
+  ok(!saved.active && /Sky/.test(edit.getAttribute('aria-label')), 'selection and accessible name');
+  ENV.prompt = null; click(edit);
+  eq(JSON.parse(ENV.store[SAVE]), saved, 'cancel');
+} };

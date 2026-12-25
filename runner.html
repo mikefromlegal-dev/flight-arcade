@@ -43,6 +43,9 @@
     .touch > *, .pads > *{pointer-events:auto}
     .touch button, .pads button{opacity:.8}
   }
+  .rename{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rename button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;padding:5px;cursor:pointer;overflow-wrap:anywhere}
+  .card{min-width:0;overflow-wrap:anywhere}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -61,6 +64,10 @@
   <div class="players">
     <button class="card p1 sel" data-p="0"><b id="pn0">Player 1</b><span class="k" id="pk0"></span></button>
     <button class="card p2" data-p="1"><b id="pn1">Player 2</b><span class="k" id="pk1"></span></button>
+  </div>
+  <div class="rename">
+    <button type="button" id="rename0">Rename Player 1</button>
+    <button type="button" id="rename1">Rename Player 2</button>
   </div>
   <div style="display:flex;justify-content:center"><select id="mode" aria-label="Players" style="background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;min-height:44px"><option value="1">1 player</option><option value="2">2 players (take turns)</option></select></div>
   <canvas tabindex="0" id="cv" width="800" height="260" role="img" aria-label="Carry-On Dash game screen"></canvas>
@@ -246,6 +253,7 @@
   function ui(){
     save.players.forEach((p, i) => {
       document.getElementById('pn'+i).textContent = p.name;
+      document.getElementById('rename'+i).setAttribute('aria-label', 'Rename Player ' + (i+1) + ', ' + p.name);
       const next = SKINS.find(s => s.need > p.miles);
       document.getElementById('pk'+i).innerHTML = `Best ${p.best} · ${p.miles.toLocaleString()} lifetime miles<br>` +
         (next ? `${(next.need - p.miles).toLocaleString()} miles to unlock ${next.name}` : 'Every suitcase unlocked ✨');
@@ -265,7 +273,11 @@
   }
   document.querySelectorAll('.card').forEach(c => {
     c.onclick = () => { if (state === 'run') return; save.active = +c.dataset.p; persist(); state = 'ready'; reset(); ui(); };
-    c.ondblclick = () => { const n = prompt('Name?', P().name); if (n && n.trim()){ P().name = n.trim().slice(0,14); persist(); ui(); } };
+    const i = +c.dataset.p;
+    c.ondblclick = document.getElementById('rename'+i).onclick = () => {
+      const player = save.players[i], n = prompt('Name?', player.name);
+      if (n && n.trim()){ player.name = n.trim().slice(0,14); persist(); ui(); }
+    };
   });
 
   addEventListener('keydown', e => {

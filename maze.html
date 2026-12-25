@@ -2,16 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Maze Race</title>
 <style>
   :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--line:#2a3550;--p1:#ff8a5c;--p2:#5cc8ff}
   *{box-sizing:border-box}
+  html{touch-action:manipulation}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   .wrap{max-width:640px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px}
   .top{display:flex;align-items:center;justify-content:space-between}
   h1{font-size:20px;margin:0}
-  a{color:var(--muted);text-decoration:none;font-size:14px}
+  a{color:var(--muted);text-decoration:none;font-size:14px;padding:13px 10px;margin:-13px -10px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .scores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .card{background:var(--panel);border-radius:14px;padding:8px 14px}
   .card .n{font-size:28px;font-weight:700}
@@ -20,13 +22,19 @@
   .status{text-align:center;font-size:15px;color:var(--muted);min-height:20px}
   canvas{width:100%;height:auto;display:block;border-radius:16px;background:var(--panel);touch-action:none}
   .controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;min-height:44px;cursor:pointer}
+  select{font-size:16px} /* smaller makes iPhones zoom in when it opens */
+  .name{background:none;border:0;min-height:0;font:inherit;color:inherit;cursor:pointer;padding:12px 8px;margin:-12px -8px}
+  .name{font-weight:700} .p1 .name{color:var(--p1)} .p2 .name{color:var(--p2)} .name:disabled{cursor:default}
   .help{color:var(--muted);font-size:13px;text-align:center;line-height:1.5}
   .pads{display:none;justify-content:space-between;gap:12px}
   .pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
   .pad button{padding:0;font-size:20px}
   @media (pointer:coarse){ .pads{display:flex} }
-  .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+  @media (max-width:379px){ .pad{grid-template-columns:repeat(3,44px);gap:3px} }
+  .wrap{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+  /* Small phone held upright: keep the maze and both pads on one screen */
+  @media (orientation:portrait) and (pointer:coarse){canvas{width:auto;max-width:100%;max-height:calc(100dvh - 312px - env(safe-area-inset-top));margin:0 auto}}
 
   /* Phone held sideways: game fills the height, touch controls float in the corners */
   @media (orientation: landscape) and (max-height: 540px) {
@@ -58,17 +66,18 @@
 <div class="wrap">
   <div class="top"><a href="index.html">‹ Arcade</a><h1>Maze Race</h1><span style="width:50px"></span></div>
   <div class="scores">
-    <div class="card p1"><b id="n1">Player 1</b><div class="n" id="w1">0</div><div class="k">mazes won</div></div>
-    <div class="card p2"><b id="n2">Player 2</b><div class="n" id="w2">0</div><div class="k" id="k2">mazes won</div></div>
+    <div class="card p1"><button type="button" class="name" id="n1" title="Tap to rename">Player 1</button><div class="n" id="w1">0</div><div class="k">mazes won</div></div>
+    <div class="card p2"><button type="button" class="name" id="n2" title="Tap to rename">Player 2</button><div class="n" id="w2">0</div><div class="k" id="k2">mazes won</div></div>
   </div>
   <div class="status" id="status"></div>
-  <canvas tabindex="0" id="cv" width="600" height="600"></canvas>
+  <div class="sr" id="say" role="status"></div>
+  <canvas role="img" aria-label="Maze. Start top left, gate bottom right." tabindex="0" id="cv" width="600" height="600"></canvas>
   <div class="pads">
     <div class="pad" data-p="1" role="group" aria-label="Orange player controls"><span></span><button data-d="0,-1" aria-label="Up">▲</button><span></span><button data-d="-1,0" aria-label="Left">◀</button><button data-d="0,1" aria-label="Down">▼</button><button data-d="1,0" aria-label="Right">▶</button></div>
     <div class="pad" data-p="2" role="group" aria-label="Blue player controls"><span></span><button data-d="0,-1" aria-label="Up">▲</button><span></span><button data-d="-1,0" aria-label="Left">◀</button><button data-d="0,1" aria-label="Down">▼</button><button data-d="1,0" aria-label="Right">▶</button></div>
   </div>
   <div class="controls">
-    <select id="mode"><option value="2">2 players race</option><option value="1">1 player (beat your time)</option></select>
+    <select id="mode" aria-label="Players"><option value="2">2 players race</option><option value="1">1 player (beat your time)</option></select>
     <button id="restart">Restart level</button>
     <button id="reset">Reset progress</button>
   </div>
@@ -82,9 +91,16 @@
   const KEY = 'mazerace-save-v1';
   let save = {level:1, wins:[0,0], best:{}, names:['Player 1','Player 2'], mode:'2'};
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) save = Object.assign(save, s); } catch(e){}
+  // A damaged save must not stop the game: keep each good value, replace the rest.
+  const count = (v, low) => Number.isInteger(v) && v >= low ? v : low;
+  save.level = count(save.level, 1);
+  save.wins = [0,1].map(i => count(save.wins?.[i], 0));
+  save.names = [0,1].map(i => typeof save.names?.[i] === 'string' && save.names[i] || 'Player ' + (i + 1));
+  if (!save.best || typeof save.best !== 'object') save.best = {};
+  if (save.mode !== '1') save.mode = '2';
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e){} };
 
-  let maze, size, players, goal, done, startT, trail;
+  let maze, size, players, goal, done, startT, trail, nextTimer, hiddenAt = null;
 
   // Seeded RNG so each level number is always the same maze.
   function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -112,11 +128,13 @@
   }
 
   function startLevel(){
+    clearTimeout(nextTimer); // Restart, Reset or a mode change may come before the next maze does
     build(save.level);
     players = [{x:0,y:0,c:'#ff8a5c'}];
     if (save.mode === '2') players.push({x:0,y:0,c:'#5cc8ff'});
     goal = {x:size-1, y:size-1};
     done = false; startT = performance.now(); trail = players.map(() => []);
+    $('say').textContent = `Level ${save.level}, ${size} by ${size} maze.`;
     ui();
   }
 
@@ -142,8 +160,9 @@
     }
     save.level++; persist();
     $('status').textContent = msg + ' Next maze coming…';
+    $('say').textContent = msg;
     $('status').style.color = players[i].c;
-    setTimeout(startLevel, 1800);
+    nextTimer = setTimeout(startLevel, 1800);
   }
 
   function draw(){
@@ -184,6 +203,7 @@
     $('w1').textContent = save.wins[0];
     $('w2').textContent = save.mode === '2' ? save.wins[1] : Object.keys(save.best).length;
     $('k2').textContent = save.mode === '2' ? 'mazes won' : 'solo';
+    $('n2').disabled = save.mode === '1';
     $('mode').value = save.mode;
     document.querySelector('.pad[data-p="2"]').style.visibility = save.mode === '2' ? 'visible' : 'hidden';
   }
@@ -208,8 +228,14 @@
   cv.addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
     Math.abs(dx) > Math.abs(dy) ? move(0, Math.sign(dx), 0) : move(0, 0, Math.sign(dy)); });
-  [$('n1'), $('n2')].forEach((el, i) => el.ondblclick = () => { if (i && save.mode === '1') return;
+  [$('n1'), $('n2')].forEach((el, i) => el.onclick = () => { if (i && save.mode === '1') return;
     const n = prompt('Name?', save.names[i]); if (n && n.trim()){ save.names[i] = n.trim().slice(0,14); persist(); ui(); } });
+
+  // The clock stops while the app is in the background.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = performance.now();
+    else if (hiddenAt !== null){ startT += performance.now() - Math.max(hiddenAt, startT); hiddenAt = null; }
+  });
 
   $('mode').onchange = () => { save.mode = $('mode').value; persist(); startLevel(); };
   $('restart').onclick = startLevel;

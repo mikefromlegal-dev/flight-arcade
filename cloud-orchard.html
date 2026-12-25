@@ -17,7 +17,9 @@
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:1rem system-ui,sans-serif}
   .wrap{max-width:560px;margin:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  html{touch-action:manipulation}
   a{color:var(--p2)}
+  section>a{display:inline-block;padding:13px 10px;margin:-13px -10px}
   h1{margin:.4em 0}
   p{line-height:1.45}
   .setup,.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
@@ -73,6 +75,13 @@
   const key = 'cloud-orchard-save-v1';
   const save = {mode:'1', levels:{1:1,2:1}, names:['Player 1','Player 2'], best:[0,0], flights:[0,0]};
   try { Object.assign(save, JSON.parse(localStorage.getItem(key))); } catch {}
+  // A damaged save must not stop the game: keep each good value, replace the rest.
+  const count = (value, low) => Number.isInteger(value) && value >= low ? value : low;
+  save.mode = save.mode === '2' ? '2' : '1';
+  save.levels = {1:count(save.levels?.[1], 1), 2:count(save.levels?.[2], 1)};
+  save.names = [0,1].map(i => typeof save.names?.[i] === 'string' && save.names[i] || 'Player ' + (i + 1));
+  save.best = [0,1].map(i => count(save.best?.[i], 0));
+  save.flights = [0,1].map(i => count(save.flights?.[i], 0));
   function persist() {
     try { localStorage.setItem(key, JSON.stringify(save)); } catch {}
   }

@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dots &amp; Boxes</title>
 <style>
   :root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4;--muted:#abb6cc;--dot:#e8ecf4;--line:#2a3550;
         --p1:#ff8a5c;--p2:#5cc8ff;--p1a:rgba(255,138,92,.28);--p2a:rgba(92,200,255,.28)}
   *{box-sizing:border-box}
+  html{touch-action:manipulation}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;
     -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -17,7 +18,7 @@
   .card{background:var(--panel);border-radius:14px;padding:10px 14px;border:2px solid transparent;transition:border-color .2s,transform .2s}
   .card.active{transform:scale(1.03)}
   .card.p1.active{border-color:var(--p1)} .card.p2.active{border-color:var(--p2)}
-  .card input{background:transparent;border:0;color:inherit;font:inherit;font-weight:600;font-size:16px;width:100%;outline:none}
+  .card input{background:transparent;border:0;color:inherit;font:inherit;font-weight:600;font-size:16px;width:100%;outline:none;padding:12px 0;margin:-12px 0}
   .card .n{font-size:34px;font-weight:700;line-height:1.1}
   .p1 .n{color:var(--p1)} .p2 .n{color:var(--p2)}
   .status{text-align:center;color:var(--muted);min-height:22px;font-size:15px}
@@ -26,6 +27,8 @@
   .hit{stroke:transparent;stroke-linecap:round;cursor:pointer}
   .ln{stroke:var(--line);stroke-linecap:round;pointer-events:none;transition:stroke .15s}
   .hit:hover + .ln{stroke:#4a5a80}
+  .hit:focus-visible{stroke:#5cc8ff66}
+  .modal:focus,.status:focus{outline:none!important;box-shadow:none!important}
   .ln.t1{stroke:var(--p1)} .ln.t2{stroke:var(--p2)}
   .ln.last{filter:drop-shadow(0 0 4px #fff8)}
   .box1{fill:var(--p1a)} .box2{fill:var(--p2a)}
@@ -33,7 +36,8 @@
   .lbl1{fill:var(--p1)} .lbl2{fill:var(--p2)}
   .dot{fill:var(--dot);pointer-events:none}
   .controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;min-height:44px;cursor:pointer}
+  select{font-size:16px} /* smaller makes iPhones zoom in when it opens */
   button:active{transform:scale(.97)}
   .tally{text-align:center;color:var(--muted);font-size:13px}
   .help{color:var(--muted);font-size:13px;line-height:1.45;text-align:center}
@@ -41,7 +45,7 @@
   .overlay.show{display:flex}
   .modal{background:var(--panel);border-radius:18px;padding:24px;text-align:center;max-width:340px;width:100%}
   .modal h2{margin:0 0 8px;font-size:26px}
-  .wrap{padding-top:max(16px,env(safe-area-inset-top))}
+  .wrap{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
 
   /* Phone held sideways: game fills the height, touch controls float in the corners */
   @media (orientation: landscape) and (max-height: 540px) {
@@ -70,19 +74,19 @@
 </head>
 <body>
 <div class="wrap">
-  <div style="display:flex;justify-content:space-between;align-items:center"><a href="index.html" style="color:var(--muted);text-decoration:none;font-size:14px">‹ Arcade</a><h1>Dots &amp; Boxes</h1><span style="width:50px"></span></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><a href="index.html" style="color:var(--muted);text-decoration:none;font-size:14px;padding:13px 10px;margin:-13px -10px">‹ Arcade</a><h1>Dots &amp; Boxes</h1><span style="width:50px"></span></div>
   <div class="scores">
-    <div class="card p1" id="c1"><input id="n1" value="Player 1" maxlength="14"><div class="n" id="s1">0</div></div>
-    <div class="card p2" id="c2"><input id="n2" value="Player 2" maxlength="14"><div class="n" id="s2">0</div></div>
+    <div class="card p1" id="c1"><input id="n1" aria-label="Player 1 name" value="Player 1" maxlength="14"><div class="n" id="s1">0</div></div>
+    <div class="card p2" id="c2"><input id="n2" aria-label="Player 2 name" value="Player 2" maxlength="14"><div class="n" id="s2">0</div></div>
   </div>
-  <div class="status" id="status"></div>
-  <div class="board"><svg id="svg"></svg></div>
+  <div class="status" id="status" role="status" tabindex="-1"></div>
+  <div class="board"><svg id="svg" role="group" aria-label="Board"></svg></div>
   <div class="controls">
-    <select id="mode">
+    <select id="mode" aria-label="Players">
       <option value="2" selected>2 players</option>
       <option value="1">1 player vs computer</option>
     </select>
-    <select id="size">
+    <select id="size" aria-label="Board size">
       <option value="3">3×3 quick</option>
       <option value="4">4×4</option>
       <option value="5" selected>5×5</option>
@@ -95,18 +99,23 @@
   <div class="tally" id="tally"></div>
   <div class="help">Take turns tapping a line between two dots. Close a box to claim it and go again.<br>Most boxes wins. Tap a name to rename. Works fully offline.</div>
 </div>
-<div class="overlay" id="ov"><div class="modal"><h2 id="ovT"></h2><p id="ovS" style="color:var(--muted)"></p><button id="again">Play again</button></div></div>
+<div class="overlay" id="ov"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="ovT" aria-describedby="ovS" tabindex="-1"><h2 id="ovT"></h2><p id="ovS" style="color:var(--muted)"></p><button id="again">Play again</button></div></div>
 
 <script>
 (function(){
   const $ = id => document.getElementById(id);
   const svg = $('svg'), NS = 'http://www.w3.org/2000/svg';
-  let N, H, V, B, turn, history, last, wins = {1:0, 2:0, tie:0}, starter = 1;
+  let N, H, V, B, turn, history, last, wins = {1:0, 2:0, tie:0}, starter = 1, endTimer = null, counted = null;
 
-  function load(){ try { const w = JSON.parse(localStorage.getItem('dab-wins')); if (w) wins = w;
-    const n = JSON.parse(localStorage.getItem('dab-names')); if (n){ $('n1').value=n[0]; $('n2').value=n[1]; } } catch(e){} }
+  // Read each saved item on its own, so one damaged item never resets the other.
+  function read(key){ try { return JSON.parse(localStorage.getItem(key)); } catch(e){ return null; } }
+  function load(){
+    const w = read('dab-wins'), n = read('dab-names');
+    for (const k of [1, 2, 'tie', 'cpu']) if (Number.isInteger(w?.[k]) && w[k] >= 0) wins[k] = w[k];
+    [1, 2].forEach(p => { if (typeof n?.[p-1] === 'string') $('n'+p).value = n[p-1]; });
+  }
   function save(){ try { localStorage.setItem('dab-wins', JSON.stringify(wins));
-    localStorage.setItem('dab-names', JSON.stringify([$('n1').value, $('n2').value])); } catch(e){} }
+    localStorage.setItem('dab-names', JSON.stringify([$('n1').value, solo() && savedName2 !== null ? savedName2 : $('n2').value])); } catch(e){} }
   let aiTimer = null, savedName2 = null;
   const solo = () => $('mode').value === '1';
   const aiTurn = () => solo() && turn === 2;
@@ -171,9 +180,19 @@
     H = grid(N+1, N); V = grid(N, N+1); B = grid(N, N);
     turn = starter; starter = starter === 1 ? 2 : 1; // alternate who starts
     history = []; last = null;
-    $('ov').classList.remove('show');
+    counted = null;
+    showEnd(false);
     render();
     scheduleAI();
+  }
+
+  // Opens or closes the result box, and cancels one that is about to open.
+  function showEnd(on){
+    clearTimeout(endTimer);
+    const was = $('ov').classList.contains('show');
+    $('ov').classList.toggle('show', on);
+    document.querySelector('.wrap').inert = on;
+    if (on) $('modal').focus(); else if (was) $('status').focus();
   }
 
   function boxDone(r, c){ return H[r][c] && H[r+1][c] && V[r][c] && V[r][c+1]; }
@@ -208,7 +227,8 @@
     clearTimeout(aiTimer);
     // Against the computer, rewind to the human's last move.
     if (undoOne()) while (solo() && turn === 2 && undoOne());
-    $('ov').classList.remove('show');
+    if (counted !== null){ wins[counted]--; counted = null; save(); } // the finished game is open again
+    showEnd(false);
     render();
     scheduleAI();
   }
@@ -219,12 +239,13 @@
     const a = score(1), b = score(2);
     if (a + b < N*N) return;
     let t;
-    if (a === b){ wins.tie++; t = "It's a tie!"; }
-    else { const w = a > b ? 1 : 2; const k = (solo() && w === 2) ? 'cpu' : w; wins[k] = (wins[k]||0) + 1; t = name(w) + ' wins!'; }
+    if (a === b){ counted = 'tie'; t = "It's a tie!"; }
+    else { const w = a > b ? 1 : 2; const k = (solo() && w === 2) ? 'cpu' : w; counted = k; t = name(w) + ' wins!'; }
+    wins[counted] = (wins[counted]||0) + 1;
     save();
     $('ovT').textContent = t;
     $('ovS').textContent = name(1) + ' ' + a + ' – ' + b + ' ' + name(2);
-    setTimeout(() => $('ov').classList.add('show'), 350);
+    endTimer = setTimeout(() => showEnd(true), 350);
     render();
   }
 
@@ -237,6 +258,9 @@
   function render(){
     const S = 60, P = 20, size = N*S + P*2;
     svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+    // Redrawing removes the focused line, so remember its place for keyboard and VoiceOver players.
+    const focused = svg.contains(document.activeElement) ? +document.activeElement.getAttribute('data-k') : null;
+    let place = 0;
     svg.innerHTML = '';
     const x = c => P + c*S, y = r => P + r*S;
     const sw = Math.max(5, 9 - N*0.5);
@@ -244,14 +268,18 @@
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (B[r][c]){
       el('rect', {x:x(c)+3, y:y(r)+3, width:S-6, height:S-6, rx:6, class:'box'+B[r][c]});
       const t = el('text', {x:x(c)+S/2, y:y(r)+S/2, class:'lbl lbl'+B[r][c], 'font-size':S*0.42});
-      t.textContent = name(B[r][c])[0].toUpperCase();
+      t.textContent = Array.from(name(B[r][c]))[0].toUpperCase();
     }
 
     const line = (kind, r, c, x1, y1, x2, y2) => {
       const owner = (kind === 'h' ? H : V)[r][c];
+      place++;
       if (!owner){
-        const h = el('line', {x1, y1, x2, y2, class:'hit', 'stroke-width':S*0.45});
-        h.addEventListener('click', () => { if (!aiTurn()) play(kind, r, c); });
+        const h = el('line', {x1, y1, x2, y2, class:'hit', 'stroke-width':S*0.45, role:'button', tabindex:0, 'data-k':place,
+          'aria-label':(kind === 'h' ? 'Horizontal' : 'Vertical') + ` line, row ${r+1}, column ${c+1}`});
+        const tap = () => { if (!aiTurn()) play(kind, r, c); };
+        h.addEventListener('click', tap);
+        h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); if (!e.repeat) tap(); } });
       }
       el('line', {x1, y1, x2, y2, 'stroke-width':sw,
         class:'ln' + (owner ? ' t'+owner : '') + (last === kind+r+','+c ? ' last' : '')});
@@ -260,6 +288,11 @@
     for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++) line('v', r, c, x(c), y(r)+6, x(c), y(r+1)-6);
 
     for (let r = 0; r <= N; r++) for (let c = 0; c <= N; c++) el('circle', {cx:x(c), cy:y(r), r:sw*0.85, class:'dot'});
+
+    if (focused !== null){
+      const open = Array.from(svg.querySelectorAll('.hit'));
+      (open.find(h => +h.getAttribute('data-k') >= focused) || open[0] || $('status')).focus();
+    }
 
     $('s1').textContent = score(1); $('s2').textContent = score(2);
     $('c1').classList.toggle('active', turn === 1);

@@ -69,10 +69,6 @@
     <div class="card p1"><b id="n1">Player 1</b><div class="k" id="k1"></div></div>
     <div class="card p2"><b id="n2">Player 2</b><div class="k" id="k2"></div></div>
   </div>
-  <div class="rename">
-    <button type="button" id="rename0">Rename Player 1</button>
-    <button type="button" id="rename1">Rename Player 2</button>
-  </div>
   <canvas tabindex="0" id="cv" width="600" height="680" role="img" aria-label="Gantry Climb game screen"></canvas>
   <div class="sr" id="say" role="status"></div>
   <div class="touch">
@@ -83,6 +79,10 @@
     <select id="mode" aria-label="Players"><option value="1">1 player</option><option value="2">2 players race</option></select>
     <select id="who" aria-label="Who plays"><option value="0">Player 1 plays</option><option value="1">Player 2 plays</option></select>
     <button id="restart">New run</button>
+  </div>
+  <div class="rename">
+    <button type="button" id="rename0">Rename Player 1</button>
+    <button type="button" id="rename1">Rename Player 2</button>
   </div>
   <div class="help" id="help"></div>
 </div>
@@ -389,7 +389,7 @@
   $('mode').onchange = () => { save.mode = $('mode').value; persist(); newRun(); };
   $('who').onchange = () => { save.who = +$('who').value; persist(); newRun(); };
   $('restart').onclick = newRun;
-  [$('n1'), $('n2')].forEach((el, i) => el.ondblclick = $('rename'+i).onclick = () => { const n = prompt('Name?', save.names[i]); if (n && n.trim()){ save.names[i] = n.trim().replace(/[<>&]/g, '').slice(0,14) || save.names[i]; persist(); ui(); } });
+  [$('n1'), $('n2')].forEach((el, i) => el.ondblclick = $('rename'+i).onclick = () => { const n = prompt('Name?', save.names[i]); if (n && n.trim()){ save.names[i] = n.replace(/[<>&]/g, '').trim().slice(0,14) || save.names[i]; persist(); ui(); } });
 
   newRun(); requestAnimationFrame(loop);
   window.__gc = {get players(){return players}, get boxes(){return boxes}, get state(){return state}, get level(){return level}, keys, LADDERS, G, newRun, save:()=>save};

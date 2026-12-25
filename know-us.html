@@ -19,6 +19,13 @@ html{touch-action:manipulation}:root{--bg:#0f1420;--panel:#182033;--text:#e8ecf4
     .touch > *, .pads > *{pointer-events:auto}
     .touch button, .pads > *{opacity:.85}
   }
+
+.controls select{min-width:0;max-width:100%}
+.top{flex-wrap:wrap;gap:8px}
+.panel,.top{overflow-wrap:anywhere}
+.names,.choices{grid-template-columns:repeat(auto-fit,minmax(min(100%,7em),1fr))}
+.names label,.names input,.controls button{min-width:0;max-width:100%}
+.controls select{overflow:hidden;text-overflow:ellipsis}
 </style><link rel="stylesheet" href="accessibility.css">
 </head><body><main class="wrap"><header class="top"><a href="index.html">‹ Arcade</a><b>💞 Us, Obviously</b><span style="width:52px"></span></header>
 <section class="panel intro" id="home" tabindex="-1"><div class="heart">💌</div><h1>How well do we know each other?</h1><p class="muted">A tiny quiz about your favorite person, plus a cozy little deck of us-prompts. Take turns, make guesses, collect points (or just collect smiles).</p><div class="names"><label>Your name<input id="name1" value="Player 1" maxlength="18"></label><label>Their name<input id="name2" value="Player 2" maxlength="18"></label></div><div class="controls" style="margin-top:15px"><select id="mode" aria-label="Game mode"><option value="quiz">How well do we know each other?</option><option value="romance">A little more us 💗</option></select><select id="rounds" aria-label="Questions"><option value="8">8 questions</option><option value="12" selected>12 questions</option><option value="26">All 26</option></select></div><div class="controls" style="margin-top:12px"><button class="primary" id="start">Let's play ✨</button></div></section>

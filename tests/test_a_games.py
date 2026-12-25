@@ -247,6 +247,8 @@ def rules(css, name):
         want['board and touch controls share a small upright screen'] = bool(re.search(r'orientation:portrait\)[^@]*canvas\{[^}]*max-height', css))
     if name == 'last-gate':
         want['fire and dash both fit 320px'] = bool(re.search(r'max-width:480px\)\{[^@]*\.act button\{width:62px', css))
+    if name in ('maze', 'dots', 'know-us'):
+        want['large text menus fit the controls'] = '.controls select{min-width:0;max-width:100%}' in css
     if name == 'maze':
         want['both pads fit 320px'] = 'repeat(3,44px)' in css
     if name in ('maze', 'dots'):

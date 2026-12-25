@@ -21,3 +21,7 @@ CASES['accessible: rename the other player without switching'] = { run() {
   ENV.prompt = null; click(edit);
   eq(JSON.parse(ENV.store[SAVE]), saved, 'cancel');
 } };
+
+CASES['large text mode menu fits its container'] = { run() {
+  ok(HTML.includes('select{min-width:0;max-width:100%}'), 'bound menu width to available space');
+} };

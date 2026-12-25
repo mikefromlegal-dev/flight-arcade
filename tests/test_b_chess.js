@@ -51,3 +51,7 @@ CASES['a name of only removed characters keeps the old one'] = { run() {
   ENV.prompt = '< >'; click($id('rename1'));
   eq(JSON.parse(ENV.store[SAVE] || '{"names":["Player 1","Player 2"]}').names, ['Player 1', 'Player 2'], 'names');
 } };
+
+CASES['large text mode menu fits its container'] = { run() {
+  ok(HTML.includes('select{min-width:0;max-width:100%}'), 'bound menu width to available space');
+} };

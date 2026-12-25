@@ -50,6 +50,8 @@
     .touch > *, .pads > *{pointer-events:auto}
     .touch button, .pads button{opacity:.8}
   }
+
+.controls select{min-width:0;max-width:100%}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -211,7 +213,7 @@
   const K = {KeyW:[0,0,-1],KeyA:[0,-1,0],KeyS:[0,0,1],KeyD:[0,1,0],
              ArrowUp:[1,0,-1],ArrowLeft:[1,-1,0],ArrowDown:[1,0,1],ArrowRight:[1,1,0]};
   addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea,button,a,[contenteditable]')) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea,a,[contenteditable]')) return;
     const k = K[e.code]; if (!k) return; e.preventDefault();
     let who = k[0]; if (save.mode === '1') who = 0; // solo: either key set works
     move(who, k[1], k[2]);

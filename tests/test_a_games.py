@@ -219,6 +219,8 @@ def rules(css, name):
         want['named canvas'] = bool(re.search('<canvas[^>]*aria-label=', css))
     if name in ('brick-burst', 'sky-puck', 'maze'):
         want['board and touch controls share a small upright screen'] = bool(re.search(r'orientation:portrait\)[^@]*canvas\{[^}]*max-height', css))
+    if name == 'last-gate':
+        want['fire and dash both fit 320px'] = bool(re.search(r'max-width:480px\)\{[^@]*\.act button\{width:62px', css))
     if name == 'maze':
         want['both pads fit 320px'] = 'repeat(3,44px)' in css
     if name in ('maze', 'dots'):

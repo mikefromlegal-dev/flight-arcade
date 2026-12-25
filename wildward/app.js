@@ -7,8 +7,19 @@ const cv = $('game'), g = cv.getContext('2d');
 const T = 48, CH = 432;
 let CW = 720;
 const STORE = 'wildward-games-v1';
-let saved;
-try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { saved = {}; }
+let saved = {}, damaged = false;
+{
+  let raw = null;
+  try { raw = localStorage.getItem(STORE); } catch { /* storage is blocked: play without saving */ }
+  if (raw) {
+    try { saved = JSON.parse(raw); } catch { saved = null; }
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) {
+      // unreadable: keep a copy, because the next save writes over the original
+      saved = {}; damaged = true;
+      try { localStorage.setItem(STORE + '-damaged', raw); } catch { /* no room for a copy */ }
+    }
+  }
+}
 let saveWarned = false;
 function writeSave() {
   try { localStorage.setItem(STORE, JSON.stringify(saved)); }
@@ -18,7 +29,9 @@ function writeSave() {
 const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Leaving or restarting a game starts a new session; scenes still waiting in the old one never continue.
+let session = 0;
+const sleep = ms => { const n = session; return new Promise(r => setTimeout(() => { if (n === session) r(); }, ms)); };
 function hash(x, y, s = 0) {
   let h = Math.imul(x + 101, 374761393) ^ Math.imul(y + 211, 668265263) ^ Math.imul(s + 7, 1442695041);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -32,6 +45,7 @@ let AC = null;
 function tone(f, d = .08, type = 'square', v = .035) {
   if (saved.muted) return;
   try {
+    if (AC && AC.state !== 'running') { AC.resume().catch(() => {}); return; } // iOS stops audio when you switch apps
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     const o = AC.createOscillator(), gn = AC.createGain();
     o.type = type; o.frequency.value = f; gn.gain.value = v;
@@ -342,11 +356,13 @@ const tileAt = (x, y) => (G.map.tiles[y] && G.map.tiles[y][x]) || null;
 
 /* ---------------------------------------------------------------- dialog */
 const DLG = { active: false, q: [], cur: null, shown: 0, sel: 0 };
+function say(text) { $('say').textContent = text; } // read out by screen readers
 function showLine(l) {
   DLG.cur = l; DLG.shown = 0; DLG.sel = 0; DLG.active = true;
   $('dialog').hidden = false; $('dlg-who').textContent = l.who || ''; $('dlg-text').textContent = '';
   const box = $('dlg-choices'); box.innerHTML = '';
-  $('dlg-more').hidden = !!l.choices;
+  $('dlg-more').hidden = !!l.choices; $('dialog').scrollTop = 0;
+  say((l.who ? l.who + ': ' : '') + l.text + (l.choices ? ' Choices: ' + l.choices.join(', ') : ''));
 }
 function revealChoices() {
   const l = DLG.cur, box = $('dlg-choices');
@@ -355,6 +371,7 @@ function revealChoices() {
     const b = document.createElement('button'); b.textContent = c; if (i === DLG.sel) b.className = 'sel';
     b.onclick = e => { e.stopPropagation(); finishLine(i); }; box.append(b);
   });
+  $('dialog').scrollTop = $('dialog').scrollHeight;
 }
 function finishLine(val) {
   const c = DLG.cur; if (!c) return;
@@ -376,6 +393,7 @@ function dlgTick(dt) {
   if (DLG.shown >= c.text.length) revealChoices();
 }
 function talk(lines) {
+  saveNow(); // rewards are given just before the talk that announces them
   return new Promise(res => {
     const list = lines.map(l => typeof l === 'string' ? { who: '', text: l } : { who: l[0], text: l[1] });
     if (!list.length) return res();
@@ -389,8 +407,8 @@ function choose(who, text, choices) {
 $('dialog').addEventListener('click', () => dlgAdvance());
 
 let toastTimer = 0;
-function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms); }
-function areaBanner(name) { const el = $('area'); el.hidden = true; void el.offsetWidth; el.textContent = name; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(areaBanner.t); areaBanner.t = setTimeout(() => { el.hidden = true; }, 2400); }
+function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; say(text); el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms); }
+function areaBanner(name) { const el = $('area'); el.hidden = true; void el.offsetWidth; el.textContent = name; say(name); el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(areaBanner.t); areaBanner.t = setTimeout(() => { el.hidden = true; }, 2400); }
 
 /* ================================================================ LANTERN ISLAND */
 const STARFISH = ['h1', 'h2', 'h3', 'm1', 'p1', 'p2', 'c1', 'k1', 'w1', 's1', 'o1', 't1'];
@@ -406,8 +424,8 @@ const ISLANDERS = { mira: 'Mira', bo: 'Fisher Bo', pell: 'Baker Pell', wren: 'Fa
 function islandNew() { return islandFix({ v: 2, map: 'harbor', x: 15, y: 14, dir: 'up', f: {} }); }
 function islandFix(s) {
   for (const k of ['glass', 'star', 'crabs', 'chime', 'caps', 'apples', 'pieces', 'crit', 'invites']) if (!Array.isArray(s[k])) s[k] = [];
-  if (!Array.isArray(s.sym) || s.sym.length !== 3) s.sym = [0, 0, 0];
-  if (!s.f) s.f = {};
+  if (!Array.isArray(s.sym) || s.sym.length !== 3 || !s.sym.every(i => SYMBOLS[i])) s.sym = [0, 0, 0];
+  if (!s.f || typeof s.f !== 'object') s.f = {};
   return s;
 }
 function islandMigrate(old) {
@@ -972,6 +990,24 @@ const xpNeed = lv => 10 + lv * 8;
 function meadowNew() {
   return { v: 2, map: 'station_in', x: 4, y: 5, dir: 'up', f: {}, party: [], pen: [], seen: [], caught: [], items: { orb: 5, berry: 1, tonic: 2 }, acorns: 10, steps: 0, ribbons: [], wins: 0 };
 }
+// Repairs a partly damaged save; a healthy one is left exactly as it is.
+function meadowFix(s) {
+  const d = meadowNew(), num = (o, k, v) => { if (!Number.isFinite(o[k]) || o[k] < 0) o[k] = v; };
+  for (const k of ['party', 'pen', 'seen', 'caught', 'ribbons']) if (!Array.isArray(s[k])) s[k] = [];
+  for (const k of ['f', 'items']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
+  for (const k of ['acorns', 'steps', 'wins']) num(s, k, d[k]);
+  for (const k in d.items) num(s.items, k, d.items[k]);
+  for (const k of ['party', 'pen']) s[k] = s[k].filter(p => p && SP[p.sp]);
+  for (const p of [...s.party, ...s.pen]) {
+    if (!(p.lv >= 1)) p.lv = 5;
+    num(p, 'xp', 0); num(p, 'hp', stats(p).max);
+    for (const k of ['seen', 'caught']) if (!s[k].includes(p.sp)) s[k].push(p.sp);
+  }
+  if (!s.party.length && s.pen.length) s.party.push(s.pen.shift());
+  if (!s.f.starter !== !s.party.length) s.f.starter = s.party.length ? 1 : 0; // without a Pal, Fern offers one again
+  for (const id of ['kip', 'juniper']) if (s.f['beat_' + id] && !s.ribbons.includes(TRAINERS[id].ribbon)) s.ribbons.push(TRAINERS[id].ribbon);
+  return s;
+}
 function meadowMigrate(old) {
   const s = meadowNew();
   if (!old || typeof old !== 'object') return s;
@@ -1194,14 +1230,14 @@ const B = { on: false };
 function battle(opts) {
   return new Promise(res => {
     const s = G.s;
-    Object.assign(B, { on: true, res, trainer: opts.trainer || null, legend: !!opts.legend, berry: false, t: 0, shake: { me: 0, foe: 0 }, orb: 0, ended: false, next: null });
+    Object.assign(B, { on: true, res, trainer: opts.trainer || null, legend: !!opts.legend, berry: false, t: 0, shake: { me: 0, foe: 0 }, orb: 0, ended: false, next: null, refocus: false });
     B.foes = opts.trainer ? opts.trainer.team.map(([sp, lv]) => mkPal(sp, lv)) : [opts.wild];
     B.fi = 0; B.foe = B.foes[0]; B.me = s.party.find(p => p.hp > 0);
     B.mm = { atk: 1, def: 1, spd: 1, acc: 1 }; B.fm = { atk: 1, def: 1, spd: 1, acc: 1 };
     seen(B.foe.sp);
     const el = $('battle'); el.hidden = false; el.classList.toggle('night', G.def.outdoor && phase() === 'night' || G.mode === 'meadow' && !!G.def.dark);
-    el.innerHTML = `<div class="b-row"><div class="b-card" id="foe-card"></div><canvas id="foe-cv" width="200" height="150"></canvas></div>
-      <div class="b-row"><canvas id="me-cv" width="200" height="150"></canvas><div class="b-card" id="me-card"></div></div>
+    el.innerHTML = `<div class="b-row"><div class="b-card" id="foe-card"></div><canvas id="foe-cv" aria-hidden="true" width="200" height="150"></canvas></div>
+      <div class="b-row"><canvas id="me-cv" aria-hidden="true" width="200" height="150"></canvas><div class="b-card" id="me-card"></div></div>
       <div class="b-msg" id="b-msg"></div><div class="b-acts" id="b-acts"></div>`;
     $('b-msg').onclick = () => { if (B.next) { const n = B.next; B.next = null; n(); } };
     cards();
@@ -1214,10 +1250,11 @@ function battle(opts) {
   });
 }
 function bsay(text, ms = 1100) {
-  $('b-msg').textContent = text;
-  return new Promise(r => { let done = false; const fin = () => { if (!done) { done = true; r(); } }; B.next = fin; setTimeout(fin, ms); });
+  $('b-msg').textContent = text; say(text);
+  const n = session;
+  return new Promise(r => { let done = false; const fin = () => { if (!done && n === session) { done = true; r(); } }; B.next = fin; setTimeout(fin, ms); });
 }
-function hpBar(p) { const st = stats(p), pc = clamp(p.hp / st.max, 0, 1); return `<div class="hp"><i class="${pc < .25 ? 'low' : pc < .5 ? 'mid' : ''}" style="width:${pc * 100}%"></i></div>`; }
+function hpBar(p) { const st = stats(p), pc = clamp(p.hp / st.max, 0, 1); return `<div class="hp" role="img" aria-label="Energy ${Math.ceil(pc * 100)}%"><i class="${pc < .25 ? 'low' : pc < .5 ? 'mid' : ''}" style="width:${pc * 100}%"></i></div>`; }
 function chip(t) { return `<span class="chip" style="background:${TYPE_COL[t]}">${t}</span>`; }
 function cards() {
   const f = B.foe, m = B.me;
@@ -1228,13 +1265,16 @@ function acts(list) {
   const box = $('b-acts'); box.innerHTML = '';
   for (const a of list) {
     const b = document.createElement('button'); b.innerHTML = a.label + (a.sub ? `<small>${a.sub}</small>` : '');
-    if (a.alt) b.className = 'alt'; b.disabled = !!a.disabled; b.onclick = () => { if (!B.busy) a.fn(); }; box.append(b);
+    if (a.alt) b.className = 'alt'; b.disabled = !!a.disabled; b.onclick = e => { if (B.busy) return; if (!e.detail && document.activeElement === b) B.refocus = true; a.fn(); }; box.append(b);
   }
+  // the pressed button is gone, so give keyboard and screen-reader focus to its replacement
+  const first = B.refocus && [...box.children].find(b => !b.disabled);
+  if (first) { B.refocus = false; first.focus(); }
 }
 function mainMenu() {
   B.busy = false;
   if (!B.on) return;
-  $('b-msg').textContent = `What will ${B.me.sp} do?`;
+  say($('b-msg').textContent = `What will ${B.me.sp} do?`);
   const s = G.s;
   acts([
     { label: 'Play', sub: 'choose a move', fn: moveMenu },
@@ -1319,7 +1359,7 @@ async function afterHit() {
   }
   if (B.me.hp <= 0) {
     await bsay(`${B.me.sp} is too tired to continue!`);
-    if (G.s.party.some(p => p.hp > 0)) { $('b-msg').textContent = 'Choose your next Pal.'; swapMenu(true); B.busy = false; return true; }
+    if (G.s.party.some(p => p.hp > 0)) { say($('b-msg').textContent = 'Choose your next Pal.'); swapMenu(true); B.busy = false; return true; }
     await bsay('All your Pals need a rest…'); finish('lost'); return true;
   }
   return false;
@@ -1346,8 +1386,8 @@ async function throwOrb() {
   if (!ok) { await bsay(['Almost! It hopped back out.', 'So close! It wants to play a little more.', 'It peeks out of the orb… not yet!'][randi(0, 2)]); return false; }
   SFX.win(); caught(B.foe.sp);
   const p = B.foe; p.xp = 0;
-  if (s.party.length < 4) { s.party.push(p); await bsay(`${p.sp} wants to be friends! It joined your team.`); }
-  else { s.pen.push(p); await bsay(`${p.sp} wants to be friends! It went to the Meadow Pen.`); }
+  if (s.party.length < 4) { s.party.push(p); saveNow(); await bsay(`${p.sp} wants to be friends! It joined your team.`); }
+  else { s.pen.push(p); saveNow(); await bsay(`${p.sp} wants to be friends! It went to the Meadow Pen.`); }
   if (caughtN() === 16) await bsay('Your field journal is complete!');
   return true;
 }
@@ -1391,7 +1431,7 @@ function tryStep(d) {
   const e = entAt(nx, ny);
   if (e && e.kind === 'crate') {
     const cx = nx + dx, cy = ny + dy, ch = tileAt(cx, cy);
-    if (ch && !SOLID.has(ch) && ch !== 'e' && !entAt(cx, cy) && !(cx === G.px && cy === G.py)) { e.x = cx; e.y = cy; SFX.bump(); G.moving = { fx: G.px, fy: G.py, tx: nx, ty: ny, t: 0 }; }
+    if (ch && !SOLID.has(ch) && ch !== 'e' && !entAt(cx, cy) && !(cx === G.px && cy === G.py) && !(cx === 19 && cy < 7)) /* never seal the cave's only way out */ { e.x = cx; e.y = cy; SFX.bump(); G.moving = { fx: G.px, fy: G.py, tx: nx, ty: ny, t: 0 }; }
     else { SFX.bump(); G.path = []; }
     return;
   }
@@ -1407,7 +1447,7 @@ async function afterStep() {
     if (s.steps % 3 === 0) for (const p of s.party) if (p.hp > 0) p.hp = Math.min(stats(p).max, p.hp + 1); // Pals perk up as you walk
   }
   const pk = G.ents.find(e => e.kind === 'pickup' && e.x === G.px && e.y === G.py);
-  if (pk) { const text = pk.take(); SFX.pick(); refreshEnts(); toast('✦ ' + text, 2800); updateHud(); }
+  if (pk) { const text = pk.take(); SFX.pick(); refreshEnts(); toast('✦ ' + text, 2800); updateHud(); saveNow(); }
   const w = G.def.warps.find(w => w.x === G.px && w.y === G.py);
   if (w) { SFX.door(); await travel(w.to, w.tx, w.ty, w.dir); return; }
   if (G.mode === 'meadow' && G.map.id === 'burrow') s.f.burrow = 1;
@@ -1423,7 +1463,7 @@ async function wildEncounter() {
   const opts = table.filter(r => !r[4] || (r[4] === 'night' && night));
   const total = opts.reduce((a, r) => a + r[1], 0); let roll = Math.random() * total, pickR = opts[0];
   for (const r of opts) { roll -= r[1]; if (roll <= 0) { pickR = r; break; } }
-  G.lock++; G.flash = 1; SFX.hit(); await sleep(450);
+  G.lock++; G.flash = reducedMotion.matches ? 0 : 1; SFX.hit(); await sleep(450);
   await battle({ wild: mkPal(pickR[0], randi(pickR[2], pickR[3])) });
   G.lock--;
 }
@@ -1469,16 +1509,22 @@ addEventListener('keydown', e => {
   if ((e.code === 'KeyM' || e.code === 'Escape') && !e.repeat && !busy()) { e.preventDefault(); openSheet(); }
 });
 addEventListener('keyup', e => { const d = keyDir[e.code]; if (d) { const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); } });
-addEventListener('blur', () => { held.length = 0; });
+function releaseAll() { held.length = 0; document.querySelectorAll('.dpad button').forEach(b => b.classList.remove('on')); }
+addEventListener('blur', releaseAll);
 document.querySelectorAll('.dpad button').forEach(b => {
   const d = b.dataset.dir;
   const on = e => { e.preventDefault(); b.classList.add('on'); G.path = []; if (!held.includes(d)) held.push(d); if (DLG.active) keyDispatch(d); };
   const off = () => { b.classList.remove('on'); const i = held.indexOf(d); if (i >= 0) held.splice(i, 1); };
   b.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, off));
+  onKeyClick(b, () => { if (DLG.active) keyDispatch(d); else if (!busy() && !G.moving) { G.path = []; tryStep(d); } });
 });
+// Keyboards and screen readers press a button with a click and no pointer event (detail 0).
+function onKeyClick(b, fn) { b.addEventListener('click', e => { if (!e.detail) fn(); }); }
 function keyDispatch(d) { if (DLG.cur && DLG.cur.choices) { const n = DLG.cur.choices.length; DLG.sel = (DLG.sel + (d === 'up' || d === 'left' ? n - 1 : 1)) % n; [...$('dlg-choices').children].forEach((b, i) => b.classList.toggle('sel', i === DLG.sel)); } }
 $('btn-a').addEventListener('pointerdown', e => { e.preventDefault(); pressA(); });
 $('btn-b').addEventListener('pointerdown', e => { e.preventDefault(); if (!busy()) openSheet(); });
+onKeyClick($('btn-a'), pressA);
+onKeyClick($('btn-b'), () => { if (!busy()) openSheet(); });
 $('menu-btn').onclick = () => { if (!busy()) openSheet(); };
 function pressA() {
   if (DLG.active) { dlgAdvance(); return; }
@@ -1504,7 +1550,7 @@ cv.addEventListener('pointerdown', e => {
   if (busy() || !G.map) return;
   const r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) * cv.width / r.width, sy = (e.clientY - r.top) * cv.height / r.height;
   const tx = Math.floor((sx + G.cam.x) / T), ty = Math.floor((sy + G.cam.y) / T);
-  if (Math.abs(tx - G.px) + Math.abs(ty - G.py) === 1) {
+  if (!G.moving && Math.abs(tx - G.px) + Math.abs(ty - G.py) === 1) {
     const d = Object.keys(DIRS).find(k => DIRS[k][0] === tx - G.px && DIRS[k][1] === ty - G.py);
     const ent = entAt(tx, ty);
     if (ent && ent.act) { G.dir = d; interact(); return; }
@@ -1512,8 +1558,9 @@ cv.addEventListener('pointerdown', e => {
   const p = findPath(tx, ty); if (p) G.path = p;
 });
 function findPath(tx, ty) {
-  if (tx === G.px && ty === G.py) return null;
-  const key = (x, y) => y * 1000 + x, prev = new Map([[key(G.px, G.py), null]]), q = [[G.px, G.py]];
+  const sx = G.moving ? G.moving.tx : G.px, sy = G.moving ? G.moving.ty : G.py; // mid-step, plan from where the step ends
+  if (tx === sx && ty === sy) return null;
+  const key = (x, y) => y * 1000 + x, prev = new Map([[key(sx, sy), null]]), q = [[sx, sy]];
   const target = entAt(tx, ty);
   while (q.length && prev.size < 1500) {
     const [x, y] = q.shift();
@@ -1751,14 +1798,14 @@ function drawLighthouse(px, py, t) {
 }
 
 /* ---------------------------------------------------------------- battle canvases */
-function drawBattle() {
+function drawBattle(dt) {
   if (!B.on) return;
-  B.t += 1 / 60;
+  B.t += dt;
   for (const [id, pal, side] of [['foe-cv', B.foe, 'foe'], ['me-cv', B.me, 'me']]) {
     const c = $(id); if (!c) continue; const x = c.getContext('2d');
     x.clearRect(0, 0, 200, 150);
     x.fillStyle = 'rgba(60,110,60,.25)'; x.beginPath(); x.ellipse(100, 128, 76, 16, 0, 0, 7); x.fill();
-    B.shake[side] = Math.max(0, B.shake[side] - 1 / 60);
+    B.shake[side] = Math.max(0, B.shake[side] - dt);
     const sh = reducedMotion.matches ? 0 : B.shake[side];
     const orbOffset = reducedMotion.matches ? 0 : Math.sin(B.t * 20) * 8;
     if (side === 'foe' && B.orb) { x.fillStyle = '#f2c94c'; x.beginPath(); x.arc(100 + orbOffset, 100, 22, 0, 7); x.fill(); x.fillStyle = '#fff'; x.fillRect(80 + orbOffset, 97, 40, 6); continue; }
@@ -1813,7 +1860,8 @@ function openSheet(tab) {
   sheetTab = tab || sheetTab || (G.mode === 'island' ? 'map' : 'quests');
   const tabs = G.mode === 'island' ? [['map', 'Island map'], ['quests', 'Quests'], ['bag', 'Bag'], ['settings', 'Settings']] : [['quests', 'Quests'], ['party', 'Team'], ['journal', 'Journal'], ['bag', 'Bag'], ['settings', 'Settings']];
   if (!tabs.some(t => t[0] === sheetTab)) sheetTab = 'quests';
-  $('tabs').innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === sheetTab ? 'on' : ''}">${l}</button>`).join('');
+  const old = document.activeElement, had = $('sheet').open && $('sheet').contains(old), oldId = had && old.id;
+  $('tabs').innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" aria-pressed="${k === sheetTab}" class="${k === sheetTab ? 'on' : ''}">${l}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => openSheet(b.dataset.tab));
   const body = $('sheet-body'), s = G.s;
   if (sheetTab === 'map') {
@@ -1836,9 +1884,9 @@ function openSheet(tab) {
         <div class="item"><b>🌰</b>${s.acorns} acorns<p>Spend them with Sprig.</p></div>
         <div class="item"><b>◎</b>${s.items.orb} friendship orbs<p>Befriend wild Pals.</p></div>
         <div class="item"><b>🍓</b>${s.items.berry} berries<p>Next orb works better.</p></div>
-        <div class="item"><b>🧃</b>${s.items.tonic} tonics<p>+20 energy.</p><button id="use-tonic" ${!s.items.tonic || !s.party.length ? 'disabled' : ''}>Use on lead Pal</button></div>
+        <div class="item"><b>🧃</b>${s.items.tonic} tonics<p>+20 energy.</p><button id="use-tonic" ${!s.items.tonic || !s.party.some(p => p.hp < stats(p).max) ? 'disabled' : ''}>Use on lead Pal</button></div>
         <div class="item"><b>🎀</b>Ribbons<p>${s.ribbons.length ? s.ribbons.join(' · ') : 'None yet'}</p></div></div>`;
-      const ut = $('use-tonic'); if (ut) ut.onclick = () => { const p = s.party.find(p => p.hp < stats(p).max) || s.party[0]; if (!p) return; s.items.tonic--; p.hp = Math.min(stats(p).max, p.hp + 20); SFX.heal(); saveNow(); openSheet('bag'); };
+      const ut = $('use-tonic'); if (ut) ut.onclick = () => { const p = s.party.find(p => p.hp < stats(p).max) ; if (!p) return; s.items.tonic--; p.hp = Math.min(stats(p).max, p.hp + 20); SFX.heal(); saveNow(); openSheet('bag'); };
     }
   } else if (sheetTab === 'party') {
     const row = (p, i, pen) => `<div class="row"><canvas data-pal="${p.sp}" width="128" height="96"></canvas><div class="grow"><b>${p.sp}</b> <small>Lv ${p.lv}</small>${chip(SP[p.sp].type)}${hpBar(p)}<small>${Math.ceil(p.hp)}/${stats(p).max} energy · ${movesOf(p).slice(1).join(', ')}</small></div>
@@ -1854,7 +1902,7 @@ function openSheet(tab) {
       return `<div class="entry ${se ? '' : 'unk'}"><canvas data-pal="${n}" data-sil="${se ? 0 : 1}" width="128" height="96"></canvas><b>${se ? n : '???'}${ca ? ' ★' : ''}</b>${se ? chip(SP[n].type) : ''}<div>${se ? SP[n].hab : 'Not seen yet'}</div>${ca ? `<p style="font-size:11px;margin:4px 0 0">${SP[n].desc}</p>` : ''}</div>`;
     }).join('')}</div>`;
   } else {
-    body.innerHTML = `<div class="toggle"><span>Sound</span><button id="snd">${saved.muted ? 'Off' : 'On'}</button></div>
+    body.innerHTML = `<div class="toggle"><span>Sound</span><button id="snd" aria-label="Sound ${saved.muted ? 'off' : 'on'}">${saved.muted ? 'Off' : 'On'}</button></div>
       <div class="toggle"><span>Restart ${G.mode === 'island' ? 'Lantern Island' : 'Meadow Pals'} from the beginning</span><button id="reset" class="danger">Restart</button></div>
       <p>Progress saves automatically on this device.</p>`;
     $('snd').onclick = () => { saved.muted = !saved.muted; writeSave(); openSheet('settings'); };
@@ -1862,6 +1910,7 @@ function openSheet(tab) {
   }
   body.querySelectorAll('canvas[data-pal]').forEach(c => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); paintPal(x, c.dataset.pal, 64, 50, 1.55, 0, { sil: c.dataset.sil === '1' }); });
   if (!$('sheet').open) $('sheet').showModal();
+  else if (had) { const same = oldId && $(oldId); (same && !same.disabled ? same : $('tabs').querySelector('.on')).focus(); } // the pressed button was just redrawn
 }
 $('sheet-close').onclick = () => $('sheet').close();
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) $('sheet').close(); });
@@ -1875,16 +1924,34 @@ $('confirm-reset').onclick = () => {
 /* ---------------------------------------------------------------- start & navigation */
 function loadSave(mode) {
   const raw = saved[mode];
-  if (raw && raw.v === 2) return mode === 'island' ? islandFix(raw) : raw;
+  if (raw && raw.v === 2) return mode === 'island' ? islandFix(raw) : meadowFix(raw);
   if (raw) { saved.legacy = saved.legacy || {}; if (!saved.legacy[mode]) saved.legacy[mode] = raw; }
   const s = mode === 'island' ? islandMigrate(raw) : meadowMigrate(raw);
   saved[mode] = s; writeSave(); return s;
 }
+const sideways = matchMedia('(orientation:landscape) and (max-height:540px)'); // same test as style.css, which sizes the stage for 720 x 432
 function fitCanvas() {
-  const w = $('stage').clientWidth || 720, want = w < 560 ? 480 : 720;
+  const w = $('stage').clientWidth || 720, want = w < 560 && !sideways.matches ? 480 : 720;
   if (cv.width !== want) { cv.width = want; CW = want; }
 }
+function canLeave() {
+  const ch = tileAt(G.px, G.py), here = e => occupies(e, G.px, G.py);
+  if (ch === null || SOLID.has(ch) || G.ents.some(e => e.solid && here(e))) return false;
+  return [...G.def.warps, ...G.ents.filter(e => e.kind === 'boat')].some(w => here(w) || findPath(w.x, w.y));
+}
+// The cave crates go back to their places on every load and can shut you in; damaged saves can point anywhere.
+function placePlayer(defs, s) {
+  const id = s.map, dir = DIRS[s.dir] ? s.dir : 'down';
+  if (defs[id] && Number.isInteger(s.x) && Number.isInteger(s.y)) {
+    loadMap(id, s.x, s.y, dir); if (canLeave()) return;
+    const w = Object.values(defs).flatMap(d => d.warps).find(w => w.to === id);
+    if (w) { loadMap(id, w.tx, w.ty, w.dir); if (canLeave()) return; }
+  }
+  const start = G.mode === 'island' ? islandNew() : meadowNew();
+  loadMap(start.map, start.x, start.y, start.dir);
+}
 function startGame(mode) {
+  session++;
   G.mode = mode; G.s = loadSave(mode); G.cut = null; G.lock = 0; G.fade = 0; held.length = 0;
   DLG.q = []; DLG.cur = null; DLG.active = false; $('dialog').hidden = true; B.on = false; $('battle').hidden = true;
   $('home').hidden = true; $('play').hidden = false; $('menu-btn').hidden = false;
@@ -1893,13 +1960,13 @@ function startGame(mode) {
   if (location.hash !== '#' + mode) history.replaceState(null, '', '#' + mode);
   fitCanvas();
   const defs = mode === 'island' ? ISLAND : MEADOW, s = G.s;
-  const id = defs[s.map] ? s.map : Object.keys(defs)[0];
-  loadMap(id, s.x, s.y, s.dir);
+  placePlayer(defs, s);
   scrollTo(0, 0);
   if (mode === 'island' && !s.f.metMira && !s.f.intro) { s.f.intro = 1; talk(['You step off the morning ferry onto Lantern Island.', 'Strange — the lighthouse on the hill is dark, and the harbor is half empty.', 'Mira, the lamp-maker, is waving from her shop.']); }
   if (mode === 'meadow' && !s.f.starter && !s.f.intro) { s.f.intro = 1; talk(['Your first day as a trainee ranger at the Wildward Ranger Station!', 'Ranger Fern is waiting behind the counter.']); }
 }
 function home() {
+  saveNow(); session++;
   G.mode = ''; held.length = 0; B.on = false; $('battle').hidden = true; DLG.q = []; DLG.active = false; DLG.cur = null; $('dialog').hidden = true;
   $('play').hidden = true; $('home').hidden = false; if (location.hash !== '#home') history.replaceState(null, '', '#home');
   homeProgress();
@@ -1908,14 +1975,15 @@ function homeProgress() {
   const i = saved.island, m = saved.meadow;
   if (i && i.v === 2) { const o = islandOverall(i), f = i.f, ch = f.festival ? 'All 4 chapters done' : f.mill && f.lens ? 'Chapter 4' : f.lens ? 'Chapter 3' : f.won ? 'Chapter 2' : 'Chapter 1'; $('prog-island').textContent = `${o.pct}% explored · ${ch}${f.crown ? ' · 👑' : ''}`; }
   else $('prog-island').textContent = i && i.won ? 'Chapter 1 complete — Chapter 2 awaits!' : '';
-  if (m && m.v === 2) $('prog-meadow').textContent = `Journal ${m.caught.length}/16 · ${m.ribbons.length} ribbon${m.ribbons.length === 1 ? '' : 's'}${m.f.champion ? ' · Champion' : ''}`;
+  if (m && m.v === 2) { meadowFix(m); $('prog-meadow').textContent = `Journal ${m.caught.length}/16 · ${m.ribbons.length} ribbon${m.ribbons.length === 1 ? '' : 's'}${m.f.champion ? ' · Champion' : ''}`; }
   else $('prog-meadow').textContent = m && m.caught ? `Journal ${m.caught.length} Pals — new areas to explore!` : '';
 }
-document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.open)));
+document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', e => { startGame(b.dataset.open); if (!e.detail) cv.focus({ preventScroll: true }); }));
 $('back').onclick = home;
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if ((h === 'island' || h === 'meadow') && G.mode !== h) startGame(h); else if ((h === 'home' || !h) && G.mode) home(); });
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if ((h === 'island' || h === 'meadow') && G.mode !== h) { saveNow(); startGame(h); } else if ((h === 'home' || !h) && G.mode) home(); });
 addEventListener('resize', () => { if (G.mode) fitCanvas(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); saveNow(); } });
+addEventListener('pagehide', saveNow);
 
 let last = 0;
 function loop(ts) {
@@ -1923,10 +1991,11 @@ function loop(ts) {
   G.t += dt;
   dlgTick(dt);
   if (G.mode && G.map) { update(dt); render(); }
-  if (B.on) drawBattle();
+  if (B.on) drawBattle(dt);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+if (damaged) $('save-note').textContent = 'Your saved progress could not be read. A copy of it was kept on this device.';
 homeProgress();
 { const h = location.hash.slice(1); if (h === 'island' || h === 'meadow') startGame(h); }
 

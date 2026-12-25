@@ -39,3 +39,8 @@ CASES['accessible: controls, repeat and pointer gestures do not launch a bag'] =
   fire(cv(), 'pointercancel', at(160,360));
   eq([__bb.state, __bb.bagsLeft], ['aim',4], 'no launch');
 } };
+CASES['game keys never scroll the page while a bag is flying'] = { run() {
+  const missed = [], key = (code, repeat) => { if (!fire(cv(), 'keydown', { code, repeat: !!repeat }).defaultPrevented) missed.push(__bb.state + ':' + code); };
+  key('Space'); key('Space', true); key('Space'); key('ArrowUp'); key('ArrowDown');
+  eq(missed, [], 'scrolls page');
+} };

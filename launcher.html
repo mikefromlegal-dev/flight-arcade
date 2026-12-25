@@ -398,7 +398,10 @@
   addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,select,textarea,button,a,[contenteditable]')) return;
     if (e.code === 'KeyR') return loadLevel(levelIdx);
-    if (drag || state === 'fly') return;
+    if (drag || state === 'fly'){
+      if (/^(Space|Arrow\w+)$/.test(e.code)) e.preventDefault(); // don't scroll the page mid-flight
+      return;
+    }
     if (e.code === 'Space' || e.code === 'Enter'){
       e.preventDefault();
       if (!e.repeat) state === 'done' ? next() : launch(keyboardPull());

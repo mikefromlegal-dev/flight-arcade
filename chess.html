@@ -637,7 +637,7 @@ $('me').onchange = e => { save.me = +e.target.value; persist(); render(); };
 $('autoflip').onchange = e => { save.autoflip = e.target.checked; persist(); flipped = save.autoflip && cur().t === 'b'; render(); };
 function renamePlayer(i) {
   const n = prompt('Name?', save.names[i]);
-  if (n && n.trim()) { save.names[i] = n.trim().replace(/[<>&]/g, '').slice(0, 14) || save.names[i]; persist(); render(); }
+  if (n && n.trim()) { save.names[i] = n.replace(/[<>&]/g, '').trim().slice(0, 14) || save.names[i]; persist(); render(); }
 }
 save.names.forEach((_, i) => $('rename'+i).onclick = () => renamePlayer(i));
 document.querySelectorAll('.player .name').forEach(el => el.ondblclick = () => {

@@ -47,3 +47,7 @@ CASES['accessible: resume interrupted audio on the next sound'] = { run() {
   sound('move');
   eq([made, resumed], [1, 2], 'reuse and resume');
 } };
+CASES['a name of only removed characters keeps the old one'] = { run() {
+  ENV.prompt = '< >'; click($id('rename1'));
+  eq(JSON.parse(ENV.store[SAVE] || '{"names":["Player 1","Player 2"]}').names, ['Player 1', 'Player 2'], 'names');
+} };

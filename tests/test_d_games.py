@@ -9,6 +9,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent
 JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc"
+TIMEOUT = 300  # seconds of real time, as in the other suites: a busy Mac can hold a one-second case for over 30
 
 # Reuse the same DOM and clock without importing the other suite's top-level runner.
 tree = ast.parse((HERE / "test_a_games.py").read_text())
@@ -160,7 +161,10 @@ def run(page, steps, saved):
     with tempfile.NamedTemporaryFile("w", suffix=".js") as fixture:
         fixture.write(program)
         fixture.flush()
-        result = subprocess.run([JSC, fixture.name], capture_output=True, text=True, timeout=30)
+        try:
+            result = subprocess.run([JSC, fixture.name], capture_output=True, text=True, timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return f"timed out after {TIMEOUT} seconds"
         return (result.stdout + result.stderr).strip()
 
 

@@ -19,3 +19,11 @@ CASES['accessible: rename the other player without switching'] = { run() {
   ENV.prompt = null; click(edit);
   eq(JSON.parse(ENV.store[SAVE]), saved, 'cancel');
 } };
+CASES['rename buttons sit below the touch controls'] = { run() {
+  const parts = document.querySelector('.wrap').children, at = name => parts.findIndex(e => e.classList.contains(name));
+  ok(at('rename') > at('touch') && at('touch') >= 0, 'rename pushes the touch buttons down');
+} };
+CASES['a name of only removed characters keeps the old one'] = { run() {
+  ENV.prompt = '< >'; click($id('rename1'));
+  eq(JSON.parse(ENV.store[SAVE] || '{"names":["Player 1","Player 2"]}').names, ['Player 1', 'Player 2'], 'names');
+} };

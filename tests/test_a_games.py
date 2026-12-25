@@ -94,6 +94,30 @@ FILL = '''
 
 # name: (page, saved data, steps). Steps share the page script's scope.
 CASES = {
+ 'cloud_reload_records': ('cloud-orchard', {'cloud-orchard-save-v1':'{"mode":"2","best":[13,17],"flights":[2,4]}'}, '''
+   ok(T.text('stats').includes('best 13 (2 flights)') && T.text('stats').includes('best 17 (4 flights)'), 'both saved records shown');'''),
+ 'maze_reload_wins': ('maze', {'mazerace-save-v1':'{"mode":"2","wins":[3,8]}'}, '''
+   eq([+T.text('w1'),+T.text('w2')], [3,8], 'both saved win totals');'''),
+ 'maze_keyboard_after_restart': ('maze', {}, '''
+   T.click('restart'); document.getElementById('restart').focus();
+   const east = !__maze.maze()[0][0].e, code = east ? 'KeyD' : 'KeyS';
+   T.fire(document.getElementById('mode'), 'keydown', {code});
+   T.fire(document.getElementById('restart'), 'keydown', {code,metaKey:true});
+   eq(__maze.pos[0], [0,0], 'selector and shortcuts ignored');
+   T.key(east ? 'd' : 's', 'keydown', code);
+   eq(__maze.pos[0], east ? [1,0] : [0,1], 'movement with restart focused');'''),
+ 'quiz_unique_questions': ('know-us', {}, '''
+   T.pick('rounds','26'); T.click('start');
+   const shown = new Set();
+   for(let i=0;i<26;i++){
+     const question = T.text('question');
+     shown.add(question);
+     T.wait(400); T.fire($('choices').kids[1],'click');
+     eq(T.text('question'),question,'same prompt for guesser');
+     T.wait(400); T.fire($('choices').kids[0],'click');
+     T.wait(400); T.fire($('buttons').kids[0],'click');
+   }
+   eq(shown.size,26,'full deck without repeats');'''),
  # Cloud Orchard
  'cloud_damaged_save': ('cloud-orchard', {'cloud-orchard-save-v1': '{"mode":"2","levels":null,"names":7,"best":null,"flights":[3]}'}, '''
    T.click('east'); ok(/Player 1 · 1 points/.test(T.text('status')), 'plays: ' + T.text('status')); ok(/3 flights/.test(T.text('stats')), 'good values kept');'''),
